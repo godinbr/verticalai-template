@@ -69,6 +69,7 @@ export default function SettingsGeneralPage() {
           <div>
             <label className={labelClass}>Téléphone principal</label>
             <input name="phone" value={form.phone} onChange={handleChange} className={inputClass} placeholder="+1 514 000-0000" />
+            <p className="text-xs text-gray-400 mt-1">Affiché sur les communications envoyées aux clients (factures, confirmations).</p>
           </div>
           <div>
             <label className={labelClass}>Ville</label>
