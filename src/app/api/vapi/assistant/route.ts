@@ -1,0 +1,71 @@
+import { NextResponse } from 'next/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { vapi } from '@/lib/vapi/client'
+import { buildAssistantPayload } from '@/lib/vapi/assistant-builder'
+import type { Entrepreneur, FaqEntry, ServiceType } from '@/types/database'
+
+// POST /api/vapi/assistant — créer ou mettre à jour l'assistant de l'entrepreneur
+export async function POST() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const [
+    { data: entrepreneur },
+    { data: faqEntries },
+    { data: serviceTypes },
+  ] = await Promise.all([
+    supabase.from('entrepreneurs').select('*').single(),
+    supabase.from('faq_entries').select('*').eq('is_active', true).order('sort_order'),
+    supabase.from('service_types').select('*').eq('is_active', true).order('sort_order'),
+  ])
+
+  if (!entrepreneur) return NextResponse.json({ error: 'Entrepreneur not found' }, { status: 404 })
+
+  const payload = buildAssistantPayload({
+    entrepreneur: entrepreneur as Entrepreneur,
+    faqEntries: (faqEntries ?? []) as FaqEntry[],
+    serviceTypes: (serviceTypes ?? []) as ServiceType[],
+    language: entrepreneur.locale,
+    mode: 'inbound',
+  })
+
+  let assistantId = entrepreneur.vapi_assistant_id
+
+  if (assistantId) {
+    await vapi.updateAssistant(assistantId, payload)
+  } else {
+    const created = await vapi.createAssistant(payload)
+    assistantId = created.id
+
+    // Sauvegarder l'ID de l'assistant
+    const serviceSupabase = await createServiceClient()
+    await serviceSupabase
+      .from('entrepreneurs')
+      .update({ vapi_assistant_id: assistantId })
+      .eq('id', entrepreneur.id)
+  }
+
+  return NextResponse.json({ assistant_id: assistantId })
+}
+
+// DELETE /api/vapi/assistant — supprimer l'assistant
+export async function DELETE() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { data: entrepreneur } = await supabase.from('entrepreneurs').select('vapi_assistant_id').single()
+
+  if (entrepreneur?.vapi_assistant_id) {
+    await vapi.deleteAssistant(entrepreneur.vapi_assistant_id)
+
+    const serviceSupabase = await createServiceClient()
+    await serviceSupabase
+      .from('entrepreneurs')
+      .update({ vapi_assistant_id: null })
+      .eq('id', entrepreneur.id)
+  }
+
+  return NextResponse.json({ ok: true })
+}

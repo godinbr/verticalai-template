@@ -1,0 +1,470 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createServiceClient } from '@/lib/supabase/server'
+
+export async function POST(req: NextRequest) {
+  // Vérification du secret webhook
+  const secret = req.headers.get('x-vapi-secret')
+  if (secret !== process.env.VAPI_WEBHOOK_SECRET) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  const body = await req.json()
+  const { message } = body
+
+  if (!message) return NextResponse.json({ ok: true })
+
+  const supabase = await createServiceClient()
+
+  switch (message.type) {
+    case 'end-of-call-report':
+      await handleEndOfCall(supabase, message)
+      break
+
+    case 'function-call':
+      return await handleFunctionCall(supabase, message, req)
+
+    case 'status-update':
+      await handleStatusUpdate(supabase, message)
+      break
+
+    default:
+      break
+  }
+
+  return NextResponse.json({ ok: true })
+}
+
+async function handleEndOfCall(supabase: Awaited<ReturnType<typeof createServiceClient>>, message: EndOfCallMessage) {
+  const { call, transcript, endedReason } = message
+  const entrepreneurId = call.metadata?.entrepreneur_id
+  const callId = call.id
+
+  if (!entrepreneurId) return
+
+  // Enregistrer la communication
+  await supabase.from('communications').insert({
+    entrepreneur_id: entrepreneurId,
+    channel: 'call',
+    direction: 'inbound',
+    status: 'answered',
+    body: transcript ?? null,
+    transcript: transcript ?? null,
+    vapi_call_id: callId,
+    external_id: callId,
+    sent_at: call.startedAt ?? null,
+    delivered_at: call.endedAt ?? null,
+    duration_seconds: call.endedAt && call.startedAt
+      ? Math.round((new Date(call.endedAt).getTime() - new Date(call.startedAt).getTime()) / 1000)
+      : null,
+  })
+}
+
+async function handleFunctionCall(
+  supabase: Awaited<ReturnType<typeof createServiceClient>>,
+  message: FunctionCallMessage,
+  _req: NextRequest
+): Promise<NextResponse> {
+  const { functionCall, call } = message
+  const entrepreneurId = call.metadata?.entrepreneur_id
+
+  if (!entrepreneurId) {
+    return NextResponse.json({ result: 'Erreur: entrepreneur non identifié' })
+  }
+
+  switch (functionCall.name) {
+    case 'getAvailableSlots': {
+      const slots = await getAvailableSlots(supabase, entrepreneurId, functionCall.parameters)
+      return NextResponse.json({ result: JSON.stringify(slots) })
+    }
+
+    case 'bookAppointment': {
+      const result = await bookAppointment(supabase, entrepreneurId, functionCall.parameters, call)
+      return NextResponse.json({ result: JSON.stringify(result) })
+    }
+
+    case 'lookupClient': {
+      const result = await lookupClient(supabase, entrepreneurId, functionCall.parameters)
+      return NextResponse.json({ result: JSON.stringify(result) })
+    }
+
+    case 'saveSurveyResponse': {
+      await saveSurveyResponse(supabase, entrepreneurId, functionCall.parameters)
+      return NextResponse.json({ result: 'Merci pour votre retour.' })
+    }
+
+    default:
+      return NextResponse.json({ result: 'Fonction inconnue' })
+  }
+}
+
+async function handleStatusUpdate(supabase: Awaited<ReturnType<typeof createServiceClient>>, message: StatusUpdateMessage) {
+  const { call, status } = message
+  const entrepreneurId = call.metadata?.entrepreneur_id
+  if (!entrepreneurId || status !== 'in-progress') return
+
+  // Marquer l'appel comme en cours dans les communications
+  await supabase.from('communications').upsert({
+    entrepreneur_id: entrepreneurId,
+    channel: 'call',
+    direction: 'inbound',
+    status: 'answered',
+    vapi_call_id: call.id,
+    external_id: call.id,
+    sent_at: new Date().toISOString(),
+  }, { onConflict: 'vapi_call_id' })
+}
+
+// ============================================================
+// Helpers timezone (sans dépendance externe)
+// ============================================================
+
+/** Retourne 'YYYY-MM-DD' dans le fuseau horaire donné */
+function localDateStr(date: Date, tz: string): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: tz }).format(date)
+}
+
+/** Retourne 0=Dim, 1=Lun, ..., 6=Sam dans le fuseau horaire donné */
+function localDayOfWeek(date: Date, tz: string): number {
+  const name = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(date)
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(name)
+}
+
+/** Retourne les minutes écoulées depuis minuit dans le fuseau horaire donné */
+function localMinutesSinceMidnight(date: Date, tz: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: false,
+  }).formatToParts(date)
+  const h = parseInt(parts.find(p => p.type === 'hour')?.value ?? '0') % 24
+  const m = parseInt(parts.find(p => p.type === 'minute')?.value ?? '0')
+  return h * 60 + m
+}
+
+/** Convertit 'HH:MM' en minutes depuis minuit */
+function hhmm(t: string): number {
+  const [h, m] = t.split(':').map(Number)
+  return h * 60 + m
+}
+
+// Types
+type CapRule = {
+  day_of_week: number | null
+  specific_date: string | null
+  time_from: string
+  time_to: string
+  max_concurrent: number
+  is_closed: boolean
+  lunch_from: string | null
+  lunch_to: string | null
+  lunch_capacity: number | null
+}
+
+type CapException = {
+  exception_date: string
+  time_from: string
+  time_to: string
+  capacity_override: number
+}
+
+// ============================================================
+// Fonctions appelées par l'IA
+// ============================================================
+
+async function getAvailableSlots(
+  supabase: Awaited<ReturnType<typeof createServiceClient>>,
+  entrepreneurId: string,
+  params: { duration_minutes?: number; days_ahead?: number }
+) {
+  const { duration_minutes = 60, days_ahead = 7 } = params
+  const now = new Date()
+  const rangeEnd = new Date(now.getTime() + days_ahead * 24 * 60 * 60 * 1000)
+
+  // Récupérer toutes les données en parallèle
+  const [{ data: ent }, { data: rawRules }, { data: rawExc }, { data: rawAppts }] = await Promise.all([
+    supabase.from('entrepreneurs').select('timezone').eq('id', entrepreneurId).single(),
+    supabase
+      .from('capacity_rules')
+      .select('day_of_week, specific_date, time_from, time_to, max_concurrent, is_closed, lunch_from, lunch_to, lunch_capacity')
+      .eq('entrepreneur_id', entrepreneurId),
+    supabase
+      .from('capacity_exceptions')
+      .select('exception_date, time_from, time_to, capacity_override')
+      .eq('entrepreneur_id', entrepreneurId)
+      .gte('exception_date', now.toISOString().slice(0, 10))
+      .lte('exception_date', rangeEnd.toISOString().slice(0, 10)),
+    supabase
+      .from('appointments')
+      .select('scheduled_at, duration_minutes')
+      .eq('entrepreneur_id', entrepreneurId)
+      .gte('scheduled_at', now.toISOString())
+      .lte('scheduled_at', rangeEnd.toISOString())
+      .neq('status', 'cancelled'),
+  ])
+
+  const tz = ent?.timezone ?? 'America/Toronto'
+  const rules = (rawRules ?? []) as CapRule[]
+  const exceptions = (rawExc ?? []) as CapException[]
+  const appts = (rawAppts ?? []) as { scheduled_at: string; duration_minutes: number }[]
+
+  // Construire les maps de lookup
+  const weekRules = new Map<number, CapRule>()
+  const dateRuleMap = new Map<string, CapRule>()
+  for (const r of rules) {
+    if (r.day_of_week !== null && r.day_of_week !== undefined) {
+      weekRules.set(r.day_of_week, r)
+    } else if (r.specific_date) {
+      dateRuleMap.set(r.specific_date, r)
+    }
+  }
+
+  const excMap = new Map<string, CapException[]>()
+  for (const e of exceptions) {
+    if (!excMap.has(e.exception_date)) excMap.set(e.exception_date, [])
+    excMap.get(e.exception_date)!.push(e)
+  }
+
+  const hasRules = weekRules.size > 0 || dateRuleMap.size > 0
+
+  // Retourne la capacité maximale à un instant donné (0 = fermé/indisponible)
+  function capacityAt(date: Date): number {
+    if (!hasRules) {
+      // Fallback par défaut si aucune règle configurée : lun-ven 8h-17h
+      const dow = localDayOfWeek(date, tz)
+      const mins = localMinutesSinceMidnight(date, tz)
+      return (dow >= 1 && dow <= 5 && mins >= 480 && mins < 1020) ? 1 : 0
+    }
+
+    const dateStr = localDateStr(date, tz)
+    const dow = localDayOfWeek(date, tz)
+    const mins = localMinutesSinceMidnight(date, tz)
+
+    // La règle de date spécifique prend priorité sur la règle hebdomadaire
+    const rule = dateRuleMap.get(dateStr) ?? weekRules.get(dow)
+    if (!rule || rule.is_closed) return 0
+
+    // Hors des heures d'ouverture
+    if (mins < hhmm(rule.time_from) || mins >= hhmm(rule.time_to)) return 0
+
+    // Pause repas
+    if (rule.lunch_from && rule.lunch_to) {
+      if (mins >= hhmm(rule.lunch_from) && mins < hhmm(rule.lunch_to)) {
+        return rule.lunch_capacity ?? 0
+      }
+    }
+
+    // Exception ponctuelle (mécanicien absent, remplaçant, etc.)
+    for (const exc of excMap.get(dateStr) ?? []) {
+      if (mins >= hhmm(exc.time_from) && mins < hhmm(exc.time_to)) {
+        return exc.capacity_override
+      }
+    }
+
+    return rule.max_concurrent
+  }
+
+  // Compte les RDV existants qui chevauchent [slotStart, slotStart+duration]
+  function concurrentAt(slotStart: Date): number {
+    const slotEnd = new Date(slotStart.getTime() + duration_minutes * 60 * 1000)
+    return appts.filter(a => {
+      const s = new Date(a.scheduled_at)
+      const e = new Date(s.getTime() + (a.duration_minutes ?? 60) * 60 * 1000)
+      return slotStart < e && slotEnd > s
+    }).length
+  }
+
+  // Générer les créneaux (intervalles de 30 min)
+  const slots: string[] = []
+  const cursor = new Date(now)
+  cursor.setMinutes(0, 0, 0)
+  cursor.setHours(cursor.getHours() + 1) // démarrer 1h dans le futur
+
+  while (cursor < rangeEnd && slots.length < 10) {
+    const cap = capacityAt(cursor)
+    if (cap > 0) {
+      // S'assurer que le créneau entier reste dans une période ouverte
+      const capAtEnd = capacityAt(new Date(cursor.getTime() + (duration_minutes - 1) * 60 * 1000))
+      if (capAtEnd > 0) {
+        if (concurrentAt(cursor) < cap) {
+          slots.push(cursor.toISOString())
+        }
+      }
+    }
+    cursor.setMinutes(cursor.getMinutes() + 30)
+  }
+
+  return { slots: slots.slice(0, 5) }
+}
+
+async function bookAppointment(
+  supabase: Awaited<ReturnType<typeof createServiceClient>>,
+  entrepreneurId: string,
+  params: {
+    client_name: string
+    client_phone: string
+    scheduled_at: string
+    problem_description?: string
+    duration_minutes?: number
+    service_type_id?: string
+  },
+  call: { id: string }
+) {
+  const { client_name, client_phone, scheduled_at, problem_description, duration_minutes = 60, service_type_id } = params
+
+  // Trouver ou créer le client
+  const nameParts = client_name.trim().split(' ')
+  const firstName = nameParts[0] ?? 'Client'
+  const lastName = nameParts.slice(1).join(' ') || '—'
+
+  let clientId: string
+
+  const { data: existingClient } = await supabase
+    .from('clients')
+    .select('id')
+    .eq('entrepreneur_id', entrepreneurId)
+    .eq('phone', client_phone)
+    .single()
+
+  if (existingClient) {
+    clientId = existingClient.id
+  } else {
+    const { data: newClient, error } = await supabase
+      .from('clients')
+      .insert({
+        entrepreneur_id: entrepreneurId,
+        first_name: firstName,
+        last_name: lastName,
+        phone: client_phone,
+        preferred_channel: 'sms',
+        preferred_language: 'fr',
+      })
+      .select('id')
+      .single()
+
+    if (error || !newClient) {
+      return { success: false, message: 'Erreur lors de la création du client.' }
+    }
+    clientId = newClient.id
+  }
+
+  // Créer le rendez-vous
+  const { data: appointment, error: apptError } = await supabase
+    .from('appointments')
+    .insert({
+      entrepreneur_id: entrepreneurId,
+      client_id: clientId,
+      service_type_id: service_type_id ?? null,
+      scheduled_at,
+      duration_minutes,
+      problem_description: problem_description ?? null,
+      created_via: 'ai_call',
+      vapi_call_id: call.id,
+      status: 'scheduled',
+    })
+    .select('id')
+    .single()
+
+  if (apptError || !appointment) {
+    return { success: false, message: 'Erreur lors de la création du rendez-vous.' }
+  }
+
+  // Planifier un rappel 24h avant
+  const reminderAt = new Date(new Date(scheduled_at).getTime() - 24 * 60 * 60 * 1000)
+  await supabase.from('scheduled_notifications').insert({
+    entrepreneur_id: entrepreneurId,
+    client_id: clientId,
+    appointment_id: appointment.id,
+    notification_type: 'reminder',
+    scheduled_at: reminderAt.toISOString(),
+    channel: 'sms',
+    payload: { appointment_id: appointment.id },
+  })
+
+  return {
+    success: true,
+    appointment_id: appointment.id,
+    message: `Rendez-vous confirmé pour le ${new Date(scheduled_at).toLocaleString('fr-CA')}.`,
+  }
+}
+
+async function lookupClient(
+  supabase: Awaited<ReturnType<typeof createServiceClient>>,
+  entrepreneurId: string,
+  params: { phone: string }
+) {
+  const { data: client } = await supabase
+    .from('clients')
+    .select('id, first_name, last_name, preferred_language, notes')
+    .eq('entrepreneur_id', entrepreneurId)
+    .eq('phone', params.phone)
+    .single()
+
+  if (!client) return { found: false }
+
+  return {
+    found: true,
+    client_id: client.id,
+    name: `${client.first_name} ${client.last_name}`,
+    preferred_language: client.preferred_language,
+    notes: client.notes,
+  }
+}
+
+async function saveSurveyResponse(
+  supabase: Awaited<ReturnType<typeof createServiceClient>>,
+  entrepreneurId: string,
+  params: { service_id?: string; client_id?: string; rating: string; comment?: string; wants_callback?: boolean }
+) {
+  const { service_id, client_id, rating, comment, wants_callback = false } = params
+  if (!service_id && !client_id) return
+
+  await supabase.from('surveys').upsert({
+    entrepreneur_id: entrepreneurId,
+    service_id: service_id!,
+    client_id: client_id!,
+    channel: 'call',
+    responded_at: new Date().toISOString(),
+    rating: rating as '1' | '2' | '3' | '4' | '5',
+    comment: comment ?? null,
+    wants_callback,
+  }, { onConflict: 'service_id' })
+
+  // Si satisfait (note >= 4), planifier demande d'avis Google par SMS
+  if (Number(rating) >= 4 && client_id) {
+    const { data: client } = await supabase
+      .from('clients')
+      .select('preferred_channel')
+      .eq('id', client_id)
+      .single()
+
+    await supabase.from('scheduled_notifications').insert({
+      entrepreneur_id: entrepreneurId,
+      client_id,
+      service_id: service_id ?? null,
+      notification_type: 'google_review',
+      scheduled_at: new Date().toISOString(),
+      channel: client?.preferred_channel ?? 'sms',
+    })
+  }
+}
+
+// Types des messages Vapi
+interface EndOfCallMessage {
+  type: 'end-of-call-report'
+  call: { id: string; startedAt?: string; endedAt?: string; metadata?: Record<string, string> }
+  transcript?: string
+  endedReason?: string
+}
+
+interface FunctionCallMessage {
+  type: 'function-call'
+  call: { id: string; metadata?: Record<string, string> }
+  functionCall: {
+    name: string
+    parameters: Record<string, unknown>
+  }
+}
+
+interface StatusUpdateMessage {
+  type: 'status-update'
+  status: string
+  call: { id: string; metadata?: Record<string, string> }
+}

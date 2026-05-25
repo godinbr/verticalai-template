@@ -1,0 +1,143 @@
+'use client'
+
+import { useState } from 'react'
+import { CheckCircle, XCircle, ExternalLink, RefreshCw } from 'lucide-react'
+
+interface Props {
+  googleConnected: boolean
+  twilioConnected: boolean
+  vapiConnected: boolean
+  googleAuthUrl: string
+  twilioPhone: string | null
+  vapiAssistantId: string | null
+}
+
+export default function IntegrationsClient({
+  googleConnected,
+  twilioConnected,
+  vapiConnected,
+  googleAuthUrl,
+  twilioPhone,
+  vapiAssistantId,
+}: Props) {
+  const [syncingVapi, setSyncingVapi] = useState(false)
+  const [vapiSynced, setVapiSynced] = useState(false)
+
+  async function syncVapiAssistant() {
+    setSyncingVapi(true)
+    const res = await fetch('/api/vapi/assistant', { method: 'POST' })
+    setSyncingVapi(false)
+    if (res.ok) {
+      setVapiSynced(true)
+      setTimeout(() => setVapiSynced(false), 3000)
+    }
+  }
+
+  const integrations = [
+    {
+      id: 'google',
+      name: 'Google Calendar',
+      description: 'Synchronise les rendez-vous avec votre Google Calendar. Requis pour la prise de RDV.',
+      connected: googleConnected,
+      detail: googleConnected ? 'Calendrier principal connecté' : null,
+      action: (
+        <a
+          href={googleAuthUrl}
+          className={`inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg transition-colors ${
+            googleConnected
+              ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              : 'bg-blue-600 text-white hover:bg-blue-700'
+          }`}
+        >
+          <ExternalLink className="w-3.5 h-3.5" />
+          {googleConnected ? 'Reconnecter' : 'Connecter Google'}
+        </a>
+      ),
+    },
+    {
+      id: 'vapi',
+      name: 'Agent vocal IA (Vapi)',
+      description: 'L\'assistant IA qui répond aux appels et prend les rendez-vous. Synchronisez après chaque modification de la FAQ.',
+      connected: vapiConnected,
+      detail: vapiAssistantId ? `ID : ${vapiAssistantId.slice(0, 8)}...` : null,
+      action: (
+        <button
+          onClick={syncVapiAssistant}
+          disabled={syncingVapi}
+          className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${syncingVapi ? 'animate-spin' : ''}`} />
+          {syncingVapi ? 'Synchronisation...' : vapiSynced ? 'Synchronisé ✓' : vapiConnected ? 'Resynchroniser' : 'Créer l\'assistant'}
+        </button>
+      ),
+    },
+    {
+      id: 'twilio',
+      name: 'Twilio (SMS & appels)',
+      description: 'Numéro de téléphone pour les appels entrants/sortants et les SMS. Configurez votre numéro dans le tableau de bord Twilio.',
+      connected: twilioConnected,
+      detail: twilioPhone ? `Numéro : ${twilioPhone}` : null,
+      action: (
+        <a
+          href="https://console.twilio.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors"
+        >
+          <ExternalLink className="w-3.5 h-3.5" />
+          Console Twilio
+        </a>
+      ),
+    },
+  ]
+
+  return (
+    <div className="max-w-2xl space-y-4">
+      {integrations.map((integration) => (
+        <div key={integration.id} className="bg-white rounded-xl border p-5">
+          <div className="flex items-start gap-4">
+            <div className="shrink-0 mt-0.5">
+              {integration.connected ? (
+                <CheckCircle className="w-5 h-5 text-green-500" />
+              ) : (
+                <XCircle className="w-5 h-5 text-gray-300" />
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <h3 className="font-medium text-gray-900">{integration.name}</h3>
+                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                  integration.connected ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
+                }`}>
+                  {integration.connected ? 'Connecté' : 'Non connecté'}
+                </span>
+              </div>
+              <p className="text-sm text-gray-500">{integration.description}</p>
+              {integration.detail && (
+                <p className="text-xs text-gray-400 mt-1 font-mono">{integration.detail}</p>
+              )}
+            </div>
+            <div className="shrink-0">{integration.action}</div>
+          </div>
+        </div>
+      ))}
+
+      {/* Guide de configuration */}
+      <div className="bg-amber-50 border border-amber-200 rounded-xl p-5">
+        <h3 className="font-medium text-amber-900 mb-2">Configuration requise dans .env.local</h3>
+        <p className="text-sm text-amber-700 mb-3">
+          Ces variables d'environnement doivent être configurées avant d'activer les intégrations :
+        </p>
+        <div className="bg-amber-100 rounded-lg px-4 py-3 font-mono text-xs text-amber-900 space-y-1">
+          <div>VAPI_API_KEY=...</div>
+          <div>TWILIO_ACCOUNT_SID=...</div>
+          <div>TWILIO_AUTH_TOKEN=...</div>
+          <div>TWILIO_PHONE_NUMBER=...</div>
+          <div>RESEND_API_KEY=...</div>
+          <div>GOOGLE_CLIENT_ID=...</div>
+          <div>GOOGLE_CLIENT_SECRET=...</div>
+        </div>
+      </div>
+    </div>
+  )
+}

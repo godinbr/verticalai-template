@@ -1,0 +1,35 @@
+import { createClient } from '@/lib/supabase/server'
+import { getGoogleAuthUrl } from '@/lib/google-calendar/client'
+import IntegrationsClient from './integrations-client'
+
+export default async function IntegrationsPage() {
+  const supabase = await createClient()
+
+  const { data: entrepreneur } = await supabase
+    .from('entrepreneurs')
+    .select('id, google_calendar_id, twilio_phone_number, vapi_assistant_id')
+    .single()
+
+  const googleAuthUrl = entrepreneur
+    ? getGoogleAuthUrl(entrepreneur.id)
+    : ''
+
+  return (
+    <div>
+      <div className="mb-6">
+        <h2 className="font-semibold text-gray-900">Intégrations</h2>
+        <p className="text-sm text-gray-500 mt-1">
+          Connectez vos outils pour activer toutes les fonctionnalités.
+        </p>
+      </div>
+      <IntegrationsClient
+        googleConnected={!!entrepreneur?.google_calendar_id}
+        twilioConnected={!!entrepreneur?.twilio_phone_number}
+        vapiConnected={!!entrepreneur?.vapi_assistant_id}
+        googleAuthUrl={googleAuthUrl}
+        twilioPhone={entrepreneur?.twilio_phone_number ?? null}
+        vapiAssistantId={entrepreneur?.vapi_assistant_id ?? null}
+      />
+    </div>
+  )
+}

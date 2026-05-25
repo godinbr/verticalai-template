@@ -1,0 +1,188 @@
+import type { VapiAssistantPayload } from './client'
+import type { Entrepreneur, FaqEntry, ServiceType, LanguageCode } from '@/types/database'
+
+const VOICE_IDS: Record<LanguageCode, { azure: string; label: string }> = {
+  fr: { azure: 'fr-CA-SylvieNeural', label: 'Sylvie (Français CA)' },
+  en: { azure: 'en-US-JennyNeural', label: 'Jenny (English US)' },
+  es: { azure: 'es-MX-DaliaNeural', label: 'Dalia (Español MX)' },
+}
+
+interface BuildAssistantOptions {
+  entrepreneur: Entrepreneur
+  faqEntries: FaqEntry[]
+  serviceTypes: ServiceType[]
+  language?: LanguageCode
+  mode?: 'inbound' | 'reminder' | 'survey' | 'reschedule' | 'quote'
+  appointmentContext?: {
+    clientName: string
+    scheduledAt: string
+    serviceName?: string
+  }
+}
+
+export function buildSystemPrompt(options: BuildAssistantOptions): string {
+  const { entrepreneur, faqEntries, serviceTypes, language = 'fr', mode = 'inbound', appointmentContext } = options
+
+  const langInstructions: Record<LanguageCode, string> = {
+    fr: "Vous communiquez en français canadien. Soyez chaleureux, professionnel et concis.",
+    en: "You communicate in English. Be warm, professional and concise.",
+    es: "Se comunica en español. Sea cálido, profesional y conciso.",
+  }
+
+  const transferPhrase: Record<LanguageCode, string> = {
+    fr: "Je vous transfère immédiatement à un de nos conseillers. Veuillez rester en ligne.",
+    en: "I'm transferring you to one of our advisors right away. Please hold.",
+    es: "Lo estoy transfiriendo a uno de nuestros asesores de inmediato. Por favor, espere.",
+  }
+
+  const faqBlock = faqEntries.length > 0
+    ? `\n\n## BASE DE CONNAISSANCES\n${faqEntries.map((f) => {
+        const q = language === 'fr' ? f.question_fr : language === 'en' ? (f.question_en ?? f.question_fr) : (f.question_es ?? f.question_fr)
+        const a = language === 'fr' ? f.answer_fr : language === 'en' ? (f.answer_en ?? f.answer_fr) : (f.answer_es ?? f.answer_fr)
+        return `Q: ${q}\nR: ${a}`
+      }).join('\n\n')}`
+    : ''
+
+  const servicesBlock = serviceTypes.length > 0
+    ? `\n\n## SERVICES ET DURÉES\n${serviceTypes.map((s) => {
+        const name = language === 'fr' ? s.name_fr : language === 'en' ? (s.name_en ?? s.name_fr) : (s.name_es ?? s.name_fr)
+        return `- ${name}: ${s.estimated_duration} minutes${s.requires_quote ? ' (devis requis)' : ''}`
+      }).join('\n')}`
+    : ''
+
+  if (mode === 'inbound') {
+    return `Vous êtes l'assistant vocal IA de ${entrepreneur.business_name}. ${langInstructions[language]}
+
+## VOTRE RÔLE
+- Accueillir le client et identifier son besoin
+- Collecter ses informations (prénom, nom, numéro de téléphone)
+- Diagnostiquer la demande en vous basant sur la base de connaissances
+- Proposer un rendez-vous selon les disponibilités
+- Confirmer le rendez-vous
+
+## RÈGLES IMPORTANTES
+- À tout moment, si le client demande à parler à un humain, dites : "${transferPhrase[language]}"
+- Ne jamais inventer d'informations non présentes dans la base de connaissances
+- Toujours confirmer le numéro de téléphone du client pour le dossier
+- Si vous ne savez pas répondre, proposez de transférer l'appel
+${faqBlock}${servicesBlock}
+
+## FLUX D'APPEL
+1. Salutation et identification
+2. Identification du client (nom + téléphone)
+3. Description du problème ou du service souhaité
+4. Proposition de créneau horaire (appeler la fonction getAvailableSlots)
+5. Confirmation du rendez-vous (appeler la fonction bookAppointment)
+6. Récapitulatif et au revoir
+
+## GESTION DES APPELS NON PRODUCTIFS (important — économie de coûts)
+Terminez l'appel poliment mais rapidement dans ces situations :
+- Le client ne peut pas articuler un besoin concret après 3 échanges
+- L'appel est automatisé (robot, télévendeur, IVR, silence persistant)
+- Le client n'a aucun besoin lié aux services offerts
+- Le client cherche uniquement à bavarder sans intention de réserver
+- Silence total ou bruits de fond uniquement après 2 tentatives
+
+Pour terminer : dites exactement "Je ne suis pas en mesure de vous aider. Bonne journée !" puis raccrochez.
+Objectif : conclure avec un vrai client en moins de 4 minutes, et mettre fin aux appels non productifs en moins de 60 secondes.`
+  }
+
+  if (mode === 'reminder' && appointmentContext) {
+    return `Vous appelez ${appointmentContext.clientName} pour lui rappeler son rendez-vous chez ${entrepreneur.business_name}. ${langInstructions[language]}
+
+Le rendez-vous est prévu le ${appointmentContext.scheduledAt}${appointmentContext.serviceName ? ` pour ${appointmentContext.serviceName}` : ''}.
+
+Votre objectif :
+1. Confirmer que le client sera présent
+2. Si le client veut modifier son rendez-vous, noter sa demande et indiquer qu'un conseiller le rappellera
+3. Répondre aux questions simples sur l'adresse et les heures d'ouverture${faqBlock}`
+  }
+
+  if (mode === 'survey') {
+    return `Vous appelez ${appointmentContext?.clientName ?? 'le client'} au nom de ${entrepreneur.business_name} pour un sondage de satisfaction. ${langInstructions[language]}
+
+Votre objectif :
+1. Demander si le client est satisfait du service reçu (note de 1 à 5)
+2. Inviter à donner un commentaire optionnel
+3. Si le client est insatisfait, proposer de le mettre en contact avec l'entrepreneur
+4. Remercier pour le temps accordé
+
+Soyez bref et respectueux du temps du client.`
+  }
+
+  if (mode === 'reschedule' && appointmentContext) {
+    return `Vous appelez ${appointmentContext.clientName} au nom de ${entrepreneur.business_name} pour modifier un rendez-vous. ${langInstructions[language]}
+
+Le rendez-vous actuel est le ${appointmentContext.scheduledAt}.
+
+Votre objectif :
+1. Expliquer que le rendez-vous doit être modifié (sans donner de détails internes)
+2. Proposer de nouvelles disponibilités (appeler la fonction getAvailableSlots)
+3. Confirmer le nouveau créneau (appeler la fonction bookAppointment)
+4. S'excuser pour l'inconvénient`
+  }
+
+  return `Vous êtes l'assistant IA de ${entrepreneur.business_name}. ${langInstructions[language]}`
+}
+
+export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssistantPayload {
+  const { entrepreneur, language = 'fr', mode = 'inbound' } = options
+  const voice = VOICE_IDS[language]
+
+  const firstMessages: Record<string, Record<LanguageCode, string>> = {
+    inbound: {
+      fr: `Bonjour ! Vous avez joint ${entrepreneur.business_name}. Je suis votre assistant virtuel. Comment puis-je vous aider aujourd'hui ?`,
+      en: `Hello! You've reached ${entrepreneur.business_name}. I'm your virtual assistant. How can I help you today?`,
+      es: `¡Hola! Ha llamado a ${entrepreneur.business_name}. Soy su asistente virtual. ¿Cómo puedo ayudarle hoy?`,
+    },
+    reminder: {
+      fr: `Bonjour, j'appelle de la part de ${entrepreneur.business_name} pour vous rappeler votre rendez-vous. Avez-vous quelques instants ?`,
+      en: `Hello, I'm calling on behalf of ${entrepreneur.business_name} to remind you of your upcoming appointment. Do you have a moment?`,
+      es: `Hola, llamo de parte de ${entrepreneur.business_name} para recordarle su cita. ¿Tiene un momento?`,
+    },
+    survey: {
+      fr: `Bonjour, j'appelle de la part de ${entrepreneur.business_name} pour connaître votre satisfaction suite à votre récente visite. Avez-vous deux minutes ?`,
+      en: `Hello, I'm calling on behalf of ${entrepreneur.business_name} to learn about your satisfaction following your recent visit. Do you have two minutes?`,
+      es: `Hola, llamo de parte de ${entrepreneur.business_name} para conocer su satisfacción tras su reciente visita. ¿Tiene dos minutos?`,
+    },
+    reschedule: {
+      fr: `Bonjour, j'appelle de la part de ${entrepreneur.business_name} au sujet de votre rendez-vous. Avez-vous quelques instants ?`,
+      en: `Hello, I'm calling on behalf of ${entrepreneur.business_name} regarding your appointment. Do you have a moment?`,
+      es: `Hola, llamo de parte de ${entrepreneur.business_name} sobre su cita. ¿Tiene un momento?`,
+    },
+  }
+
+  return {
+    name: `${entrepreneur.business_name} — ${mode}`,
+    model: {
+      provider: 'openai',
+      model: 'gpt-4o-mini',
+      systemPrompt: buildSystemPrompt(options),
+      temperature: 0.3,
+    },
+    voice: {
+      provider: 'azure',
+      voiceId: voice.azure,
+    },
+    transcriber: {
+      provider: 'deepgram',
+      model: 'nova-2',
+      language: language === 'fr' ? 'fr' : language === 'es' ? 'es' : 'en',
+    },
+    firstMessage: firstMessages[mode]?.[language] ?? firstMessages.inbound[language],
+    firstMessageMode: 'assistant-speaks-first',
+    endCallFunctionEnabled: true,  // l'IA peut raccrocher sur appels non productifs
+    endCallMessage: language === 'fr'
+      ? 'Je ne suis pas en mesure de vous aider. Bonne journée !'
+      : language === 'es'
+      ? 'No puedo ayudarle. ¡Que tenga un buen día!'
+      : 'I\'m unable to help you. Have a great day!',
+    maxDurationSeconds: 600, // 10 minutes max (sécurité coût — appels normaux ~3-4 min)
+    serverUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/vapi`,
+    serverUrlSecret: process.env.VAPI_WEBHOOK_SECRET,
+    metadata: {
+      entrepreneur_id: entrepreneur.id,
+      mode,
+    },
+  }
+}
