@@ -30,10 +30,12 @@ export function buildSystemPrompt(options: BuildAssistantOptions): string {
   }
 
   const transferPhrase: Record<LanguageCode, string> = {
-    fr: "Je vous transfère immédiatement à un de nos conseillers. Veuillez rester en ligne.",
-    en: "I'm transferring you to one of our advisors right away. Please hold.",
-    es: "Lo estoy transfiriendo a uno de nuestros asesores de inmediato. Por favor, espere.",
+    fr: "Bien sûr, je vous transfère immédiatement. Veuillez rester en ligne.",
+    en: "Of course, I'm transferring you right away. Please hold.",
+    es: "Por supuesto, lo transfiero de inmediato. Por favor, espere.",
   }
+
+  const hasForwarding = !!entrepreneur.forwarding_phone_number
 
   const faqBlock = faqEntries.length > 0
     ? `\n\n## BASE DE CONNAISSANCES\n${faqEntries.map((f) => {
@@ -61,7 +63,7 @@ export function buildSystemPrompt(options: BuildAssistantOptions): string {
 - Confirmer le rendez-vous
 
 ## RÈGLES IMPORTANTES
-- À tout moment, si le client demande à parler à un humain, dites : "${transferPhrase[language]}"
+- À tout moment, si le client demande à parler à un humain : dites "${transferPhrase[language]}" puis transférez immédiatement${!hasForwarding ? ' (aucun numéro de transfert configuré — proposez un rappel)' : ''}
 - Ne jamais inventer d'informations non présentes dans la base de connaissances
 - Toujours confirmer le numéro de téléphone du client pour le dossier
 - Si vous ne savez pas répondre, proposez de transférer l'appel
@@ -172,6 +174,7 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
     firstMessage: firstMessages[mode]?.[language] ?? firstMessages.inbound[language],
     firstMessageMode: 'assistant-speaks-first',
     endCallFunctionEnabled: true,  // l'IA peut raccrocher sur appels non productifs
+    forwardingPhoneNumber: entrepreneur.forwarding_phone_number ?? undefined,
     endCallMessage: language === 'fr'
       ? 'Je ne suis pas en mesure de vous aider. Bonne journée !'
       : language === 'es'

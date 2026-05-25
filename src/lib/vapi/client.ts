@@ -79,6 +79,7 @@ export interface VapiAssistantPayload {
   endCallMessage?: string
   endCallFunctionEnabled?: boolean  // permet à l'IA de raccrocher elle-même
   maxDurationSeconds?: number       // durée maximale de l'appel (sécurité coût)
+  forwardingPhoneNumber?: string    // numéro réel vers lequel transférer l'appel
   serverUrl?: string
   serverUrlSecret?: string
   backgroundSound?: string

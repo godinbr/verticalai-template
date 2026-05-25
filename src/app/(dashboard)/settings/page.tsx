@@ -9,6 +9,7 @@ export default function SettingsGeneralPage() {
   const [form, setForm] = useState({
     business_name: '',
     phone: '',
+    forwarding_phone_number: '',
     address: '',
     city: '',
     country: 'CA',
@@ -27,6 +28,7 @@ export default function SettingsGeneralPage() {
         setForm({
           business_name: data.business_name ?? '',
           phone: data.phone ?? '',
+          forwarding_phone_number: data.forwarding_phone_number ?? '',
           address: data.address ?? '',
           city: data.city ?? '',
           country: data.country ?? 'CA',
@@ -65,13 +67,31 @@ export default function SettingsGeneralPage() {
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className={labelClass}>Téléphone</label>
+            <label className={labelClass}>Téléphone principal</label>
             <input name="phone" value={form.phone} onChange={handleChange} className={inputClass} placeholder="+1 514 000-0000" />
           </div>
           <div>
             <label className={labelClass}>Ville</label>
             <input name="city" value={form.city} onChange={handleChange} className={inputClass} />
           </div>
+        </div>
+
+        <div className="border rounded-lg p-4 bg-blue-50 space-y-2">
+          <label className={labelClass}>
+            📞 Numéro de transfert d'appel
+          </label>
+          <input
+            name="forwarding_phone_number"
+            value={form.forwarding_phone_number}
+            onChange={handleChange}
+            className={inputClass}
+            placeholder="+1 514 000-0000"
+          />
+          <p className="text-xs text-blue-700">
+            Quand un client demande à parler à un humain, l'agent IA transfère l'appel vers ce numéro (votre cellulaire ou ligne directe).
+            Après avoir modifié ce numéro, resynchronisez l'agent dans{' '}
+            <a href="/settings/integrations" className="underline font-medium">Intégrations</a>.
+          </p>
         </div>
         <div>
           <label className={labelClass}>Adresse</label>

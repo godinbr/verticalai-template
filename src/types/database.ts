@@ -66,6 +66,7 @@ export interface Entrepreneur {
   google_review_url: string | null
   google_calendar_id: string | null
   twilio_phone_number: string | null
+  forwarding_phone_number: string | null
   vapi_assistant_id: string | null
   stripe_customer_id: string | null
   subscription_plan: string
