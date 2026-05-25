@@ -23,6 +23,22 @@ export default function IntegrationsClient({
   const [syncingVapi, setSyncingVapi] = useState(false)
   const [vapiSynced, setVapiSynced] = useState(false)
   const [vapiError, setVapiError] = useState<string | null>(null)
+  const [vapiConfig, setVapiConfig] = useState<Record<string, any> | null>(null)
+  const [checkingVapi, setCheckingVapi] = useState(false)
+
+  async function checkVapiConfig() {
+    setCheckingVapi(true)
+    setVapiConfig(null)
+    try {
+      const res = await fetch('/api/vapi/assistant')
+      const json = await res.json()
+      setVapiConfig(json)
+    } catch (e) {
+      setVapiConfig({ error: String(e) })
+    } finally {
+      setCheckingVapi(false)
+    }
+  }
 
   async function syncVapiAssistant() {
     setSyncingVapi(true)
@@ -136,6 +152,36 @@ export default function IntegrationsClient({
       {vapiError && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">
           <strong>Erreur lors de la synchronisation Vapi :</strong> {vapiError}
+        </div>
+      )}
+
+      {/* Diagnostic Vapi — visible uniquement si l'assistant existe */}
+      {vapiAssistantId && (
+        <div className="bg-gray-50 border rounded-xl p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-gray-700">Config actuelle dans Vapi</span>
+            <button
+              onClick={checkVapiConfig}
+              disabled={checkingVapi}
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-white border text-gray-600 hover:bg-gray-100 disabled:opacity-50 transition-colors"
+            >
+              <RefreshCw className={`w-3 h-3 ${checkingVapi ? 'animate-spin' : ''}`} />
+              {checkingVapi ? 'Vérification...' : 'Vérifier'}
+            </button>
+          </div>
+          {vapiConfig && !vapiConfig.error && (
+            <div className="bg-white rounded-lg border p-3 font-mono text-xs space-y-1 text-gray-700">
+              <div><span className="text-gray-400">voice: </span>{vapiConfig.voice?.provider}/{vapiConfig.voice?.voiceId}</div>
+              <div><span className="text-gray-400">transcriber: </span>{vapiConfig.transcriber?.provider} • {vapiConfig.transcriber?.model} • lang={vapiConfig.transcriber?.language ?? 'non défini'}</div>
+              <div><span className="text-gray-400">model: </span>{vapiConfig.model?.provider}/{vapiConfig.model?.model}</div>
+            </div>
+          )}
+          {vapiConfig?.error && (
+            <p className="text-xs text-red-600">{vapiConfig.error}</p>
+          )}
+          <p className="text-xs text-gray-500">
+            Voix attendue : <code>openai/nova</code> — Transcripteur attendu : <code>deepgram nova-2 lang=multi</code>
+          </p>
         </div>
       )}
 

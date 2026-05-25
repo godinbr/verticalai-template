@@ -34,6 +34,9 @@ export const vapi = {
       body: JSON.stringify(payload),
     }),
 
+  getAssistant: (assistantId: string) =>
+    vapiRequest<Record<string, any>>(`/assistant/${assistantId}`),
+
   deleteAssistant: (assistantId: string) =>
     vapiRequest<void>(`/assistant/${assistantId}`, { method: 'DELETE' }),
 

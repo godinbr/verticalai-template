@@ -59,6 +59,31 @@ export async function POST() {
   return NextResponse.json({ assistant_id: assistantId })
 }
 
+// GET /api/vapi/assistant — lire la config actuelle de l'assistant dans Vapi
+export async function GET() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { data: entrepreneur } = await supabase.from('entrepreneurs').select('vapi_assistant_id').single()
+  if (!entrepreneur?.vapi_assistant_id) {
+    return NextResponse.json({ error: 'Aucun assistant configuré' }, { status: 404 })
+  }
+
+  try {
+    const assistant = await vapi.getAssistant(entrepreneur.vapi_assistant_id)
+    return NextResponse.json({
+      id: assistant.id,
+      name: assistant.name,
+      voice: assistant.voice,
+      transcriber: assistant.transcriber,
+      model: { provider: assistant.model?.provider, model: assistant.model?.model },
+    })
+  } catch (err) {
+    return NextResponse.json({ error: String(err) }, { status: 502 })
+  }
+}
+
 // DELETE /api/vapi/assistant — supprimer l'assistant
 export async function DELETE() {
   const supabase = await createClient()
