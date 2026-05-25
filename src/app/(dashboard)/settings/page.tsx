@@ -44,6 +44,25 @@ export default function SettingsGeneralPage() {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
   }
 
+  // Auto-formate le numéro en E.164 (+15149954736) quand l'utilisateur quitte le champ
+  function handlePhoneBlur(e: React.FocusEvent<HTMLInputElement>) {
+    const raw = e.target.value.replace(/[\s\-().]/g, '') // enlever espaces, tirets, parenthèses
+    if (!raw) return
+    let formatted = raw
+    if (!raw.startsWith('+')) {
+      if (raw.length === 10) {
+        formatted = `+1${raw}` // 5149954736 → +15149954736
+      } else if (raw.length === 11 && raw.startsWith('1')) {
+        formatted = `+${raw}` // 15149954736 → +15149954736
+      }
+    }
+    setForm((prev) => ({ ...prev, forwarding_phone_number: formatted }))
+  }
+
+  function isValidE164(phone: string) {
+    return /^\+[1-9]\d{7,14}$/.test(phone)
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
@@ -68,8 +87,11 @@ export default function SettingsGeneralPage() {
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className={labelClass}>Téléphone principal</label>
-            <input name="phone" value={form.phone} onChange={handleChange} className={inputClass} placeholder="+1 514 000-0000" />
-            <p className="text-xs text-gray-400 mt-1">Affiché sur les communications envoyées aux clients (factures, confirmations).</p>
+            <input name="phone" value={form.phone} onChange={handleChange} className={inputClass} placeholder="+15149954736" />
+            <p className="text-xs text-gray-400 mt-1">
+              Format E.164 requis : <code className="font-mono">+15149954736</code><br />
+              Affiché sur les communications envoyées aux clients.
+            </p>
           </div>
           <div>
             <label className={labelClass}>Ville</label>
@@ -81,13 +103,32 @@ export default function SettingsGeneralPage() {
           <label className={labelClass}>
             📞 Numéro de transfert d'appel
           </label>
-          <input
-            name="forwarding_phone_number"
-            value={form.forwarding_phone_number}
-            onChange={handleChange}
-            className={inputClass}
-            placeholder="+1 514 000-0000"
-          />
+          <div className="relative">
+            <input
+              name="forwarding_phone_number"
+              value={form.forwarding_phone_number}
+              onChange={handleChange}
+              onBlur={handlePhoneBlur}
+              className={`${inputClass} pr-24`}
+              placeholder="+15149954736"
+            />
+            {form.forwarding_phone_number && (
+              <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium ${
+                isValidE164(form.forwarding_phone_number) ? 'text-green-600' : 'text-red-500'
+              }`}>
+                {isValidE164(form.forwarding_phone_number) ? '✓ Format valide' : '✗ Format invalide'}
+              </span>
+            )}
+          </div>
+          <div className="bg-blue-100 rounded-lg px-3 py-2 text-xs text-blue-800 space-y-1">
+            <p className="font-semibold">Format requis : +15149954736 (format E.164)</p>
+            <ul className="list-disc list-inside space-y-0.5 text-blue-700">
+              <li>Toujours commencer par <code className="font-mono bg-blue-200 px-1 rounded">+</code> suivi de l'indicatif pays</li>
+              <li>Canada / États-Unis : <code className="font-mono bg-blue-200 px-1 rounded">+1</code> + 10 chiffres → <code className="font-mono bg-blue-200 px-1 rounded">+15149954736</code></li>
+              <li>Pas d'espaces, de tirets ou de parenthèses</li>
+            </ul>
+            <p className="text-blue-600 italic">Le format est corrigé automatiquement si vous entrez 10 chiffres sans préfixe.</p>
+          </div>
           <p className="text-xs text-blue-700">
             Quand un client demande à parler à un humain, l'agent IA transfère l'appel vers ce numéro (votre cellulaire ou ligne directe).
             Après avoir modifié ce numéro, resynchronisez l'agent dans{' '}
