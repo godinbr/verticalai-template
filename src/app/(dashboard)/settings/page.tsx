@@ -89,7 +89,7 @@ export default function SettingsGeneralPage() {
             <label className={labelClass}>Téléphone principal</label>
             <input name="phone" value={form.phone} onChange={handleChange} className={inputClass} placeholder="+15149954736" />
             <p className="text-xs text-gray-400 mt-1">
-              Format E.164 requis : <code className="font-mono">+15149954736</code><br />
+              Format international requis : <code className="font-mono">+15149954736</code><br />
               Affiché sur les communications envoyées aux clients.
             </p>
           </div>
@@ -121,13 +121,12 @@ export default function SettingsGeneralPage() {
             )}
           </div>
           <div className="bg-blue-100 rounded-lg px-3 py-2 text-xs text-blue-800 space-y-1">
-            <p className="font-semibold">Format requis : +15149954736 (format E.164)</p>
+            <p className="font-semibold">Format requis : +15149954736</p>
             <ul className="list-disc list-inside space-y-0.5 text-blue-700">
-              <li>Toujours commencer par <code className="font-mono bg-blue-200 px-1 rounded">+</code> suivi de l'indicatif pays</li>
-              <li>Canada / États-Unis : <code className="font-mono bg-blue-200 px-1 rounded">+1</code> + 10 chiffres → <code className="font-mono bg-blue-200 px-1 rounded">+15149954736</code></li>
-              <li>Pas d'espaces, de tirets ou de parenthèses</li>
+              <li>Commencer par <code className="font-mono bg-blue-200 px-1 rounded">+1</code> (Canada / États-Unis) suivi de 10 chiffres</li>
+              <li>Aucun espace, tiret ou parenthèse — chiffres seulement</li>
             </ul>
-            <p className="text-blue-600 italic">Le format est corrigé automatiquement si vous entrez 10 chiffres sans préfixe.</p>
+            <p className="text-blue-600 italic">Si vous entrez 10 chiffres sans le +1, la correction est automatique.</p>
           </div>
           <p className="text-xs text-blue-700">
             Quand un client demande à parler à un humain, l'agent IA transfère l'appel vers ce numéro (votre cellulaire ou ligne directe).
