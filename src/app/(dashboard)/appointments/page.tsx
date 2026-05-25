@@ -103,9 +103,12 @@ export default async function AppointmentsPage() {
   )
 }
 
-function groupByDate(appointments: Record<string, unknown>[]) {
-  const groups: { dateLabel: string; date: Date; items: Record<string, unknown>[] }[] = []
-  const map = new Map<string, Record<string, unknown>[]>()
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ApptRow = Record<string, any>
+
+function groupByDate(appointments: ApptRow[]) {
+  const groups: { dateLabel: string; date: Date; items: ApptRow[] }[] = []
+  const map = new Map<string, ApptRow[]>()
 
   for (const appt of appointments) {
     const d = new Date(appt.scheduled_at as string)
