@@ -190,7 +190,8 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
     transcriber: {
       provider: 'deepgram',
       model: 'nova-2',
-      language: language === 'fr' ? 'fr' : language === 'es' ? 'es' : 'en',
+      // 'multi' active la détection multilingue de Deepgram — fr/en/es sans changer d'assistant
+      language: 'multi',
     },
     firstMessage: firstMessages[mode]?.[language] ?? firstMessages.inbound[language],
     firstMessageMode: 'assistant-speaks-first',

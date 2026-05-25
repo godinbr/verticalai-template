@@ -32,18 +32,28 @@ export async function POST() {
 
   let assistantId = entrepreneur.vapi_assistant_id
 
-  if (assistantId) {
-    await vapi.updateAssistant(assistantId, payload)
-  } else {
-    const created = await vapi.createAssistant(payload)
-    assistantId = created.id
+  try {
+    if (assistantId) {
+      const updated = await vapi.updateAssistant(assistantId, payload)
+      console.log('[vapi/assistant] Updated assistant:', updated)
+    } else {
+      const created = await vapi.createAssistant(payload)
+      assistantId = created.id
+      console.log('[vapi/assistant] Created assistant:', created)
 
-    // Sauvegarder l'ID de l'assistant
-    const serviceSupabase = await createServiceClient()
-    await serviceSupabase
-      .from('entrepreneurs')
-      .update({ vapi_assistant_id: assistantId })
-      .eq('id', entrepreneur.id)
+      // Sauvegarder l'ID de l'assistant
+      const serviceSupabase = await createServiceClient()
+      await serviceSupabase
+        .from('entrepreneurs')
+        .update({ vapi_assistant_id: assistantId })
+        .eq('id', entrepreneur.id)
+    }
+  } catch (err) {
+    console.error('[vapi/assistant] Vapi API error:', err)
+    return NextResponse.json(
+      { error: String(err) },
+      { status: 502 }
+    )
   }
 
   return NextResponse.json({ assistant_id: assistantId })

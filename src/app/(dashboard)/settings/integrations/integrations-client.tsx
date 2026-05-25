@@ -22,14 +22,24 @@ export default function IntegrationsClient({
 }: Props) {
   const [syncingVapi, setSyncingVapi] = useState(false)
   const [vapiSynced, setVapiSynced] = useState(false)
+  const [vapiError, setVapiError] = useState<string | null>(null)
 
   async function syncVapiAssistant() {
     setSyncingVapi(true)
-    const res = await fetch('/api/vapi/assistant', { method: 'POST' })
-    setSyncingVapi(false)
-    if (res.ok) {
-      setVapiSynced(true)
-      setTimeout(() => setVapiSynced(false), 3000)
+    setVapiError(null)
+    try {
+      const res = await fetch('/api/vapi/assistant', { method: 'POST' })
+      const json = await res.json()
+      if (res.ok) {
+        setVapiSynced(true)
+        setTimeout(() => setVapiSynced(false), 3000)
+      } else {
+        setVapiError(json.error ?? `Erreur ${res.status}`)
+      }
+    } catch (e) {
+      setVapiError(String(e))
+    } finally {
+      setSyncingVapi(false)
     }
   }
 
@@ -121,6 +131,13 @@ export default function IntegrationsClient({
           </div>
         </div>
       ))}
+
+      {/* Erreur Vapi */}
+      {vapiError && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">
+          <strong>Erreur lors de la synchronisation Vapi :</strong> {vapiError}
+        </div>
+      )}
 
       {/* Guide de configuration */}
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-5">
