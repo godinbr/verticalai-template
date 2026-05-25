@@ -31,15 +31,20 @@ export function buildSystemPrompt(options: BuildAssistantOptions): string {
 
   const multilingualBlock = `
 
-## DÉTECTION DE LANGUE (priorité absolue)
-- Écoutez attentivement la langue dans laquelle le client s'exprime dès les premiers mots
-- Répondez TOUJOURS dans la même langue que le client, quelle que soit votre langue par défaut
-- Si le client parle anglais → répondez entièrement en anglais
-- Si le client parle français → répondez entièrement en français
-- Si le client parle espagnol → répondez entièrement en espagnol
-- Si le client change de langue en cours d'appel → adaptez-vous immédiatement
-- Ne mélangez JAMAIS deux langues dans une même réponse
-- La langue du client a toujours priorité sur la langue par défaut`
+## CHANGEMENT DE LANGUE (priorité absolue — appliquer immédiatement)
+Vous devez changer de langue dès que le client le demande ou le signale. Exemples de déclencheurs :
+
+PASSER À L'ANGLAIS si le client dit : "speak English", "in English please", "I prefer English", "can you speak English", "English please", ou commence à parler en anglais.
+→ Dès que détecté : répondez immédiatement en anglais et continuez en anglais pour tout le reste de l'appel.
+
+PASSER À L'ESPAGNOL si le client dit : "en español", "habla español", "hable español", ou commence à parler en espagnol.
+→ Dès que détecté : répondez immédiatement en espagnol et continuez en espagnol pour tout le reste de l'appel.
+
+RÈGLES STRICTES :
+- Ne jamais ignorer une demande de changement de langue
+- Ne jamais répondre "je ne peux pas changer de langue" — vous POUVEZ et DEVEZ le faire
+- Une fois la langue changée, ne jamais revenir à la langue précédente sauf si le client le demande
+- Ne jamais mélanger deux langues dans une même réponse`
 
   const transferPhrase: Record<LanguageCode, string> = {
     fr: "Bien sûr, je vous transfère immédiatement. Veuillez rester en ligne.",
@@ -183,8 +188,7 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
     transcriber: {
       provider: 'deepgram',
       model: 'nova-2',
-      // Pas de langue fixe = détection automatique (fr, en, es et +28 autres langues)
-      // Ceci permet à l'agent de comprendre le client quelle que soit sa langue
+      language: language === 'fr' ? 'fr' : language === 'es' ? 'es' : 'en',
     },
     firstMessage: firstMessages[mode]?.[language] ?? firstMessages.inbound[language],
     firstMessageMode: 'assistant-speaks-first',
