@@ -1,10 +1,12 @@
 import type { VapiAssistantPayload } from './client'
 import type { Entrepreneur, FaqEntry, ServiceType, LanguageCode } from '@/types/database'
 
-const VOICE_IDS: Record<LanguageCode, { azure: string; label: string }> = {
-  fr: { azure: 'fr-CA-SylvieNeural', label: 'Sylvie (Français CA)' },
-  en: { azure: 'en-US-JennyNeural', label: 'Jenny (English US)' },
-  es: { azure: 'es-MX-DaliaNeural', label: 'Dalia (Español MX)' },
+// OpenAI TTS — voix multilingues natives (fr, en, es et +50 langues avec la même voix)
+// "nova" = voix féminine naturelle, idéale pour les assistants de service
+const VOICE_IDS: Record<LanguageCode, { voiceId: string; label: string }> = {
+  fr: { voiceId: 'nova', label: 'Nova (Multilingue)' },
+  en: { voiceId: 'nova', label: 'Nova (Multilingual)' },
+  es: { voiceId: 'nova', label: 'Nova (Multilingüe)' },
 }
 
 interface BuildAssistantOptions {
@@ -148,7 +150,7 @@ Votre objectif :
 
 export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssistantPayload {
   const { entrepreneur, language = 'fr', mode = 'inbound' } = options
-  const voice = VOICE_IDS[language]
+  const voice = VOICE_IDS[language ?? 'fr']
 
   const firstMessages: Record<string, Record<LanguageCode, string>> = {
     inbound: {
@@ -182,8 +184,8 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
       temperature: 0.3,
     },
     voice: {
-      provider: 'azure',
-      voiceId: voice.azure,
+      provider: 'openai',
+      voiceId: voice.voiceId,  // nova — voix multilingue native
     },
     transcriber: {
       provider: 'deepgram',

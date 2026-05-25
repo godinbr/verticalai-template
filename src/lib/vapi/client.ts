@@ -66,8 +66,9 @@ export interface VapiAssistantPayload {
     temperature?: number
   }
   voice: {
-    provider: 'azure' | 'eleven-labs' | 'playht'
+    provider: 'azure' | 'eleven-labs' | 'playht' | 'openai'
     voiceId: string
+    speed?: number
   }
   transcriber?: {
     provider: 'deepgram'
