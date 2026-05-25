@@ -24,10 +24,22 @@ export function buildSystemPrompt(options: BuildAssistantOptions): string {
   const { entrepreneur, faqEntries, serviceTypes, language = 'fr', mode = 'inbound', appointmentContext } = options
 
   const langInstructions: Record<LanguageCode, string> = {
-    fr: "Vous communiquez en français canadien. Soyez chaleureux, professionnel et concis.",
-    en: "You communicate in English. Be warm, professional and concise.",
-    es: "Se comunica en español. Sea cálido, profesional y conciso.",
+    fr: "Vous communiquez par défaut en français canadien. Soyez chaleureux, professionnel et concis.",
+    en: "You communicate in English by default. Be warm, professional and concise.",
+    es: "Se comunica en español de forma predeterminada. Sea cálido, profesional y conciso.",
   }
+
+  const multilingualBlock = `
+
+## DÉTECTION DE LANGUE (priorité absolue)
+- Écoutez attentivement la langue dans laquelle le client s'exprime dès les premiers mots
+- Répondez TOUJOURS dans la même langue que le client, quelle que soit votre langue par défaut
+- Si le client parle anglais → répondez entièrement en anglais
+- Si le client parle français → répondez entièrement en français
+- Si le client parle espagnol → répondez entièrement en espagnol
+- Si le client change de langue en cours d'appel → adaptez-vous immédiatement
+- Ne mélangez JAMAIS deux langues dans une même réponse
+- La langue du client a toujours priorité sur la langue par défaut`
 
   const transferPhrase: Record<LanguageCode, string> = {
     fr: "Bien sûr, je vous transfère immédiatement. Veuillez rester en ligne.",
@@ -77,6 +89,8 @@ ${faqBlock}${servicesBlock}
 5. Confirmation du rendez-vous (appeler la fonction bookAppointment)
 6. Récapitulatif et au revoir
 
+${multilingualBlock}
+
 ## GESTION DES APPELS NON PRODUCTIFS (important — économie de coûts)
 Terminez l'appel poliment mais rapidement dans ces situations :
 - Le client ne peut pas articuler un besoin concret après 3 échanges
@@ -97,7 +111,7 @@ Le rendez-vous est prévu le ${appointmentContext.scheduledAt}${appointmentConte
 Votre objectif :
 1. Confirmer que le client sera présent
 2. Si le client veut modifier son rendez-vous, noter sa demande et indiquer qu'un conseiller le rappellera
-3. Répondre aux questions simples sur l'adresse et les heures d'ouverture${faqBlock}`
+3. Répondre aux questions simples sur l'adresse et les heures d'ouverture${faqBlock}${multilingualBlock}`
   }
 
   if (mode === 'survey') {
@@ -109,7 +123,7 @@ Votre objectif :
 3. Si le client est insatisfait, proposer de le mettre en contact avec l'entrepreneur
 4. Remercier pour le temps accordé
 
-Soyez bref et respectueux du temps du client.`
+Soyez bref et respectueux du temps du client.${multilingualBlock}`
   }
 
   if (mode === 'reschedule' && appointmentContext) {
@@ -121,10 +135,10 @@ Votre objectif :
 1. Expliquer que le rendez-vous doit être modifié (sans donner de détails internes)
 2. Proposer de nouvelles disponibilités (appeler la fonction getAvailableSlots)
 3. Confirmer le nouveau créneau (appeler la fonction bookAppointment)
-4. S'excuser pour l'inconvénient`
+4. S'excuser pour l'inconvénient${multilingualBlock}`
   }
 
-  return `Vous êtes l'assistant IA de ${entrepreneur.business_name}. ${langInstructions[language]}`
+  return `Vous êtes l'assistant IA de ${entrepreneur.business_name}. ${langInstructions[language]}${multilingualBlock}`
 }
 
 export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssistantPayload {
@@ -169,7 +183,8 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
     transcriber: {
       provider: 'deepgram',
       model: 'nova-2',
-      language: language === 'fr' ? 'fr' : language === 'es' ? 'es' : 'en',
+      // Pas de langue fixe = détection automatique (fr, en, es et +28 autres langues)
+      // Ceci permet à l'agent de comprendre le client quelle que soit sa langue
     },
     firstMessage: firstMessages[mode]?.[language] ?? firstMessages.inbound[language],
     firstMessageMode: 'assistant-speaks-first',
