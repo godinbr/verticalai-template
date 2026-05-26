@@ -60,7 +60,14 @@ export async function POST(request: NextRequest) {
     },
     subscription_data: {
       metadata: { entrepreneur_id: entrepreneur.id, plan_key: planKey },
+      // Description visible sur les factures et dans le portail client
+      description: planKey === 'founder'
+        ? 'ServAI — Abonnement Fondateur'
+        : planKey === 'pro_annual'
+        ? 'ServAI Pro — Abonnement annuel'
+        : 'ServAI Pro — Abonnement mensuel',
     },
+
   }
 
   if (entrepreneur.stripe_customer_id) {
