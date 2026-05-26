@@ -7,17 +7,41 @@ export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
 
 export const FOUNDER_MAX_SPOTS = parseInt(process.env.FOUNDER_MAX_SPOTS ?? '20')
 
-export const PLAN_FEATURES = [
-  'Agent vocal IA 24/7 (FR, EN, ES)',
-  'Prise de rendez-vous automatique',
-  'Rappels SMS & email automatiques',
-  'Sondages de satisfaction',
-  'Google Calendar sync',
-  'CRM clients complet',
-  'App tablette mécanicien',
-  'Équipe illimitée',
-  'Support prioritaire',
-]
+export const PLAN_FEATURES: Record<string, string[]> = {
+  fr: [
+    'Agent vocal IA 24/7 (FR, EN, ES)',
+    'Prise de rendez-vous automatique',
+    'Rappels SMS & email automatiques',
+    'Sondages de satisfaction',
+    'Google Calendar sync',
+    'CRM clients complet',
+    'App tablette technicien',
+    'Équipe illimitée',
+    'Support prioritaire',
+  ],
+  en: [
+    'AI voice agent 24/7 (EN, FR, ES)',
+    'Automatic appointment booking',
+    'Automated SMS & email reminders',
+    'Customer satisfaction surveys',
+    'Google Calendar sync',
+    'Full client CRM',
+    'Technician tablet app',
+    'Unlimited team members',
+    'Priority support',
+  ],
+  es: [
+    'Agente de voz IA 24/7 (ES, FR, EN)',
+    'Reserva automática de citas',
+    'Recordatorios automáticos por SMS y correo',
+    'Encuestas de satisfacción',
+    'Sincronización con Google Calendar',
+    'CRM de clientes completo',
+    'App para tableta del técnico',
+    'Equipo ilimitado',
+    'Soporte prioritario',
+  ],
+}
 
 export const PLANS = {
   founder: {

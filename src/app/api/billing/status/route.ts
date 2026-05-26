@@ -14,7 +14,7 @@ export async function GET() {
     { data: entrepreneur },
     { count: founderCount },
   ] = await Promise.all([
-    supabase.from('entrepreneurs').select('subscription_plan, subscription_ends_at').single(),
+    supabase.from('entrepreneurs').select('subscription_plan, subscription_ends_at, locale').single(),
     serviceSupabase
       .from('entrepreneurs')
       .select('*', { count: 'exact', head: true })
@@ -27,6 +27,7 @@ export async function GET() {
   return NextResponse.json({
     plan: entrepreneur?.subscription_plan ?? 'free',
     subscription_ends_at: entrepreneur?.subscription_ends_at ?? null,
+    locale: entrepreneur?.locale ?? 'fr',
     founder_spots_remaining: founderSpotsRemaining,
     founder_spots_total: FOUNDER_MAX_SPOTS,
   })
