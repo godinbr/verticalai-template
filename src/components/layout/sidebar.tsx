@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Users, CalendarDays, Wrench,
-  BarChart2, Settings, Phone, LogOut, Tablet
+  BarChart2, Settings, Phone, LogOut, Tablet, CreditCard
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
@@ -58,6 +58,12 @@ const NAV_ITEMS: NavItem[] = [
     icon: BarChart2,
     roles: ['owner'],
     moduleRequired: MODULE_SLUGS.PRODUCTIVITY_STATS,
+  },
+  {
+    href: '/billing',
+    label: 'Facturation',
+    icon: CreditCard,
+    roles: ['owner'],
   },
   {
     href: '/settings',
