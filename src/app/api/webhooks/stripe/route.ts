@@ -42,11 +42,11 @@ export async function POST(request: NextRequest) {
           subscription_ends_at: null,
         }).eq('id', entrepreneurId)
 
-        console.log(`[stripe/webhook] Plan Pro activé pour ${entrepreneurId}`)
+        console.log(`[stripe/webhook] Plan '${planKey}' activé pour ${entrepreneurId}`)
         break
       }
 
-      // Abonnement mis à jour (renouvellement, changement de plan, etc.)
+      // Abonnement mis à jour (renouvellement, changement de plan, annulation programmée)
       case 'customer.subscription.updated': {
         const sub = event.data.object as Stripe.Subscription
         const entrepreneurId = sub.metadata?.entrepreneur_id
@@ -55,12 +55,16 @@ export async function POST(request: NextRequest) {
         const isActive = ['active', 'trialing'].includes(sub.status)
         const endsAt = sub.cancel_at ? new Date(sub.cancel_at * 1000).toISOString() : null
 
+        // Conserver le plan_key d'origine (founder ne doit pas être réécrit en 'pro')
+        const planKey = sub.metadata?.plan_key ?? 'pro'
+        const newPlan = isActive ? planKey : 'free'
+
         await supabase.from('entrepreneurs').update({
-          subscription_plan: isActive ? 'pro' : 'free',
+          subscription_plan: newPlan,
           subscription_ends_at: endsAt,
         }).eq('id', entrepreneurId)
 
-        console.log(`[stripe/webhook] Abonnement mis à jour: ${entrepreneurId} → ${isActive ? 'pro' : 'free'}`)
+        console.log(`[stripe/webhook] Abonnement mis à jour: ${entrepreneurId} → ${newPlan}`)
         break
       }
 
