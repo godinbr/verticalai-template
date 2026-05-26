@@ -5,32 +5,53 @@ export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   typescript: true,
 })
 
-// Plans disponibles — ajouter des price IDs dans .env
+export const FOUNDER_MAX_SPOTS = parseInt(process.env.FOUNDER_MAX_SPOTS ?? '20')
+
+export const PLAN_FEATURES = [
+  'Agent vocal IA 24/7 (FR, EN, ES)',
+  'Prise de rendez-vous automatique',
+  'Rappels SMS & email automatiques',
+  'Sondages de satisfaction',
+  'Google Calendar sync',
+  'CRM clients complet',
+  'App tablette mécanicien',
+  'Équipe illimitée',
+  'Support prioritaire',
+]
+
 export const PLANS = {
-  free: {
-    name: 'Gratuit',
-    priceId: null,
-    monthlyPrice: 0,
-    features: [
-      'Agent vocal IA (100 appels/mois)',
-      'Prise de rendez-vous',
-      '50 SMS / mois',
-      '1 utilisateur',
-    ],
+  founder: {
+    key: 'founder' as const,
+    name: 'Fondateur',
+    priceId: process.env.STRIPE_PRICE_ID_FOUNDER ?? null,
+    monthlyDisplay: 49,
+    billedAs: '49 $/mois — prix garanti à vie',
+    interval: 'month' as const,
+    badge: '🏅 Prix fondateur',
+    description: 'Réservé aux premiers clients. Prix verrouillé à vie.',
+    cta: 'Réserver ma place',
   },
   pro: {
+    key: 'pro' as const,
     name: 'Pro',
     priceId: process.env.STRIPE_PRICE_ID_MONTHLY ?? null,
-    monthlyPrice: 149,
-    features: [
-      'Agent vocal IA illimité',
-      'Rappels & sondages automatiques',
-      'SMS & emails illimités',
-      'Google Calendar sync',
-      "App tablette mécanicien",
-      "Équipe illimitée",
-      'Support prioritaire',
-    ],
+    monthlyDisplay: 79,
+    billedAs: '79 $/mois, sans engagement',
+    interval: 'month' as const,
+    badge: null,
+    description: 'Accès complet à toutes les fonctionnalités.',
+    cta: 'Commencer',
+  },
+  pro_annual: {
+    key: 'pro_annual' as const,
+    name: 'Pro Annuel',
+    priceId: process.env.STRIPE_PRICE_ID_ANNUAL ?? null,
+    monthlyDisplay: 65.83,
+    billedAs: '790 $/an — 2 mois gratuits',
+    interval: 'year' as const,
+    badge: '2 mois gratuits',
+    description: 'Même accès que Pro, facturé annuellement.',
+    cta: 'Commencer',
   },
 } as const
 

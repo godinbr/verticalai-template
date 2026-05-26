@@ -29,15 +29,16 @@ export async function POST(request: NextRequest) {
 
   try {
     switch (event.type) {
-      // Paiement initial réussi → activer le plan Pro
+      // Paiement initial réussi → activer le plan
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session
         const entrepreneurId = session.metadata?.entrepreneur_id
+        const planKey = session.metadata?.plan_key ?? 'pro'
         if (!entrepreneurId) break
 
         await supabase.from('entrepreneurs').update({
           stripe_customer_id: session.customer as string,
-          subscription_plan: 'pro',
+          subscription_plan: planKey,
           subscription_ends_at: null,
         }).eq('id', entrepreneurId)
 
