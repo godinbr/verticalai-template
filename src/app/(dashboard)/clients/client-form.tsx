@@ -7,9 +7,10 @@ import type { Client, ContactChannel, LanguageCode } from '@/types/database'
 
 interface Props {
   client?: Client
+  entrepreneurId?: string
 }
 
-export default function ClientForm({ client }: Props) {
+export default function ClientForm({ client, entrepreneurId }: Props) {
   const router = useRouter()
   const isEdit = !!client
 
@@ -46,7 +47,7 @@ export default function ClientForm({ client }: Props) {
     } else {
       const { error } = await supabase
         .from('clients')
-        .insert(form)
+        .insert({ ...form, entrepreneur_id: entrepreneurId })
 
       if (error) { setError(error.message); setSaving(false); return }
     }
