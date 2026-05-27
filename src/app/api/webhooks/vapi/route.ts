@@ -273,6 +273,34 @@ function hhmm(t: string): number {
   return h * 60 + m
 }
 
+/**
+ * Convertit une date locale (YYYY-MM-DD) + heure + minute dans un fuseau horaire → Date UTC.
+ * Méthode : estimation initiale en UTC, puis correction par l'écart observé.
+ */
+function localToUTC(dateStr: string, hour: number, minute: number, tz: string): Date {
+  const rough = new Date(`${dateStr}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00.000Z`)
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(rough)
+  const lh = parseInt(parts.find(p => p.type === 'hour')?.value ?? '0') % 24
+  const lm = parseInt(parts.find(p => p.type === 'minute')?.value ?? '0')
+  const diffMs = ((hour - lh) * 60 + (minute - lm)) * 60_000
+  return new Date(rough.getTime() + diffMs)
+}
+
+/**
+ * Recale une date dans la fenêtre [fromHour, toHour] heure locale.
+ * Si avant fromHour → avance à fromHour:00.
+ * Si après toHour  → recule à toHour:00 ce même jour local.
+ */
+function clampToWindow(date: Date, fromHour: number, toHour: number, tz: string): Date {
+  const mins = localMinutesSinceMidnight(date, tz)
+  if (mins >= fromHour * 60 && mins <= toHour * 60) return date // déjà dans la fenêtre
+  const dateStr = localDateStr(date, tz)
+  const targetHour = mins < fromHour * 60 ? fromHour : toHour
+  return localToUTC(dateStr, targetHour, 0, tz)
+}
+
 // Types
 type CapRule = {
   day_of_week: number | null
@@ -564,23 +592,32 @@ async function bookAppointment(
     return { success: false, message: 'Erreur lors de la création du rendez-vous.' }
   }
 
-  // Planifier le rappel 24h avant — seulement si l'heure du rappel est encore dans le futur
-  // (pas de rappel si RDV pris aujourd'hui ou la veille)
+  // Planifier le rappel 24h avant, entre 9h et 18h heure locale
   const now = new Date()
-  const reminderAt = new Date(new Date(scheduled_at).getTime() - 24 * 60 * 60 * 1000)
+  const { data: entData } = await supabase
+    .from('entrepreneurs').select('timezone').eq('id', entrepreneurId).single()
+  const tz = entData?.timezone ?? 'America/Toronto'
+
+  const rawReminderAt = new Date(new Date(scheduled_at).getTime() - 24 * 60 * 60 * 1000)
   let reminderScheduled = false
 
-  if (reminderAt > now) {
-    await supabase.from('scheduled_notifications').insert({
-      entrepreneur_id: entrepreneurId,
-      client_id: clientId,
-      appointment_id: appointment.id,
-      notification_type: 'reminder',
-      scheduled_at: reminderAt.toISOString(),
-      channel: preferredChannel,   // SMS si mobile, appel si filaire
-      payload: { appointment_id: appointment.id },
-    })
-    reminderScheduled = true
+  if (rawReminderAt > now) {
+    // Recaler dans la fenêtre 9h–18h locale
+    const reminderAt = clampToWindow(rawReminderAt, 9, 18, tz)
+
+    if (reminderAt > now) {
+      await supabase.from('scheduled_notifications').insert({
+        entrepreneur_id: entrepreneurId,
+        client_id: clientId,
+        appointment_id: appointment.id,
+        notification_type: 'reminder',
+        scheduled_at: reminderAt.toISOString(),
+        channel: preferredChannel,
+        payload: { appointment_id: appointment.id },
+      })
+      reminderScheduled = true
+      console.log(`[vapi/webhook] Rappel planifié: ${reminderAt.toISOString()} (${tz}) via ${preferredChannel}`)
+    }
   }
 
   return {
