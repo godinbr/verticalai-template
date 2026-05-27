@@ -1,12 +1,13 @@
 import type { VapiAssistantPayload } from './client'
 import type { Entrepreneur, FaqEntry, ServiceType, LanguageCode } from '@/types/database'
 
-// OpenAI TTS — voix multilingues natives (fr, en, es et +50 langues avec la même voix)
-// "nova" = voix féminine naturelle, idéale pour les assistants de service
+// Azure TTS — fr-CA-SylvieMultilingualNeural
+// Voix québécoise native avec support multilingue intégré (FR/EN/ES).
+// Nettement plus naturelle que OpenAI nova qui parle français avec un accent anglophone.
 const VOICE_IDS: Record<LanguageCode, { voiceId: string; label: string }> = {
-  fr: { voiceId: 'nova', label: 'Nova (Multilingue)' },
-  en: { voiceId: 'nova', label: 'Nova (Multilingual)' },
-  es: { voiceId: 'nova', label: 'Nova (Multilingüe)' },
+  fr: { voiceId: 'fr-CA-SylvieMultilingualNeural', label: 'Sylvie (Québec — Multilingue)' },
+  en: { voiceId: 'fr-CA-SylvieMultilingualNeural', label: 'Sylvie (Quebec — Multilingual)' },
+  es: { voiceId: 'fr-CA-SylvieMultilingualNeural', label: 'Sylvie (Quebec — Multilingüe)' },
 }
 
 interface BuildAssistantOptions {
@@ -297,8 +298,8 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
       ],
     },
     voice: {
-      provider: 'openai',
-      voiceId: voice.voiceId,  // nova — voix multilingue native
+      provider: 'azure',
+      voiceId: voice.voiceId,  // fr-CA-SylvieMultilingualNeural — accent québécois natif + multilingue
     },
     transcriber: {
       provider: 'deepgram',
