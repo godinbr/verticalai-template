@@ -60,6 +60,19 @@ export const vapi = {
 }
 
 // Types Vapi
+export interface VapiTool {
+  type: 'function'
+  function: {
+    name: string
+    description: string
+    parameters: {
+      type: 'object'
+      properties: Record<string, { type: string; description: string }>
+      required?: string[]
+    }
+  }
+}
+
 export interface VapiAssistantPayload {
   name: string
   model: {
@@ -67,6 +80,7 @@ export interface VapiAssistantPayload {
     model: string
     systemPrompt: string
     temperature?: number
+    tools?: VapiTool[]
   }
   voice: {
     provider: 'azure' | 'eleven-labs' | 'playht' | 'openai'

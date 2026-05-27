@@ -182,6 +182,82 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
       model: 'gpt-4o-mini',
       systemPrompt: buildSystemPrompt(options),
       temperature: 0.3,
+      tools: [
+        {
+          type: 'function' as const,
+          function: {
+            name: 'getAvailableSlots',
+            description: 'Obtenir les créneaux de rendez-vous disponibles dans les prochains jours.',
+            parameters: {
+              type: 'object' as const,
+              properties: {
+                duration_minutes: {
+                  type: 'number',
+                  description: 'Durée du service en minutes (défaut : 60)',
+                },
+                days_ahead: {
+                  type: 'number',
+                  description: 'Nombre de jours à consulter en avant (défaut : 7)',
+                },
+              },
+            },
+          },
+        },
+        {
+          type: 'function' as const,
+          function: {
+            name: 'bookAppointment',
+            description: 'Réserver un rendez-vous pour un client après avoir obtenu son accord.',
+            parameters: {
+              type: 'object' as const,
+              required: ['client_name', 'client_phone', 'scheduled_at'],
+              properties: {
+                client_name: {
+                  type: 'string',
+                  description: 'Nom complet du client (prénom et nom)',
+                },
+                client_phone: {
+                  type: 'string',
+                  description: 'Numéro de téléphone du client en format E.164 (ex: +15149954736)',
+                },
+                scheduled_at: {
+                  type: 'string',
+                  description: 'Date et heure du rendez-vous en format ISO 8601',
+                },
+                problem_description: {
+                  type: 'string',
+                  description: 'Description du problème ou du service demandé par le client',
+                },
+                duration_minutes: {
+                  type: 'number',
+                  description: 'Durée estimée du service en minutes (défaut : 60)',
+                },
+                service_type_id: {
+                  type: 'string',
+                  description: 'Identifiant du type de service sélectionné (optionnel)',
+                },
+              },
+            },
+          },
+        },
+        {
+          type: 'function' as const,
+          function: {
+            name: 'lookupClient',
+            description: 'Rechercher un client existant par son numéro de téléphone pour personnaliser l\'accueil.',
+            parameters: {
+              type: 'object' as const,
+              required: ['phone'],
+              properties: {
+                phone: {
+                  type: 'string',
+                  description: 'Numéro de téléphone en format E.164',
+                },
+              },
+            },
+          },
+        },
+      ],
     },
     voice: {
       provider: 'openai',
