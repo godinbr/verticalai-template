@@ -337,9 +337,9 @@ export default function BillingClient() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Carte Fondateur */}
-            {founderAvailable && (
+          <div className={`grid grid-cols-1 gap-4 ${founderAvailable && billing === 'monthly' ? 'md:grid-cols-2' : 'md:max-w-md'}`}>
+            {/* Carte Fondateur — mensuel seulement (prix fixe à vie, pas d'option annuelle) */}
+            {founderAvailable && billing === 'monthly' && (
               <div className="relative bg-gradient-to-b from-amber-50 to-white rounded-xl border-2 border-amber-300 p-6 flex flex-col">
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                   <span className="bg-amber-400 text-amber-900 text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap">
@@ -398,9 +398,9 @@ export default function BillingClient() {
 
             {/* Carte Pro */}
             <div className={`relative bg-white rounded-xl border-2 p-6 flex flex-col ${
-              !founderAvailable ? 'border-blue-400' : 'border-gray-200'
+              (!founderAvailable || billing === 'annual') ? 'border-blue-400' : 'border-gray-200'
             }`}>
-              {!founderAvailable && (
+              {(!founderAvailable || billing === 'annual') && (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                   <span className="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-full">
                     {t.recommended}
