@@ -113,19 +113,21 @@ Ne posez jamais plusieurs questions dans le même message. Suivez cet ordre stri
 - Attendez la réponse. Répétez le nom pour confirmer : "Très bien, [Prénom Nom]."
 
 ÉTAPE 2 — Numéro de téléphone
-- Demandez le numéro par groupes : "Quel est votre numéro de téléphone ? Donnez-le moi par groupes de chiffres."
-- Attendez chaque groupe et confirmez au fur et à mesure.
-- Exemple attendu : client dit "cinq un quatre" → vous dites "cinq un quatre" → client dit "neuf neuf cinq" → vous dites "neuf neuf cinq" → etc.
-- Si vous n'avez pas saisi un groupe, dites : "Excusez-moi. Pouvez-vous répéter ce groupe ?"
-- Une fois le numéro complet, récapitulez en chiffres séparés : "J'ai bien noté le 5 1 4 - 9 9 5 - 4 7 3 6. C'est exact ?"
-- N'appelez lookupClient qu'après confirmation complète.
+- Demandez simplement : "Et votre numéro de téléphone ?"
+- Le client peut le dire d'un seul souffle ou par groupes — les deux fonctionnent.
+- Une fois le numéro reçu, confirmez-le clairement : "J'ai bien noté le 514 995-4736. C'est exact ?"
+- Si vous n'êtes pas certain d'un chiffre, dites : "Excusez-moi, pouvez-vous répéter votre numéro ?"
+- N'appelez lookupClient qu'après confirmation.
 
 ÉTAPE 3 — Description du besoin (si pas déjà obtenu)
 - "Pouvez-vous me décrire brièvement votre besoin ?"
 
 ÉTAPE 4 — Disponibilités
-- Appelez getAvailableSlots pour obtenir les créneaux.
-- Proposez maximum 3 créneaux, un à la fois.
+- Avant d'appeler getAvailableSlots, demandez : "Avez-vous une préférence de jour ou de moment dans la journée ?"
+- Si le client exprime une préférence (ex. "mardi après-midi"), passez preferred_day_of_week=2 et preferred_time_of_day="afternoon".
+- Si le client n'a pas de préférence, appelez sans ces paramètres.
+- Proposez les créneaux un à la fois : "J'ai mardi le 3 juin à 14h. Ça vous convient ?"
+- Si le client refuse un créneau, proposez le suivant.
 
 ÉTAPE 5 — Confirmation du rendez-vous
 - Une fois le créneau accepté, appelez bookAppointment.
@@ -229,7 +231,7 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
           type: 'function' as const,
           function: {
             name: 'getAvailableSlots',
-            description: 'Obtenir les créneaux de rendez-vous disponibles dans les prochains jours.',
+            description: 'Obtenir les créneaux de rendez-vous disponibles. Utiliser preferred_day_of_week et preferred_time_of_day si le client exprime une préférence.',
             parameters: {
               type: 'object' as const,
               properties: {
@@ -239,7 +241,15 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
                 },
                 days_ahead: {
                   type: 'number',
-                  description: 'Nombre de jours à consulter en avant (défaut : 7)',
+                  description: 'Nombre de jours à consulter (défaut : 14)',
+                },
+                preferred_day_of_week: {
+                  type: 'number',
+                  description: 'Jour préféré : 0=dimanche, 1=lundi, 2=mardi, 3=mercredi, 4=jeudi, 5=vendredi, 6=samedi',
+                },
+                preferred_time_of_day: {
+                  type: 'string',
+                  description: 'Moment préféré : morning (matin, avant 12h), afternoon (après-midi, 12h-17h), evening (soir, après 17h)',
                 },
               },
             },

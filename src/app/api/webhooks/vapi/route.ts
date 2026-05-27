@@ -172,9 +172,14 @@ type CapException = {
 async function getAvailableSlots(
   supabase: Awaited<ReturnType<typeof createServiceClient>>,
   entrepreneurId: string,
-  params: { duration_minutes?: number; days_ahead?: number }
+  params: {
+    duration_minutes?: number
+    days_ahead?: number
+    preferred_day_of_week?: number   // 0=dimanche, 1=lundi, 2=mardi, ..., 6=samedi
+    preferred_time_of_day?: 'morning' | 'afternoon' | 'evening'  // matin=avant 12h, après-midi=12h-17h, soir=après 17h
+  }
 ) {
-  const { duration_minutes = 60, days_ahead = 7 } = params
+  const { duration_minutes = 60, days_ahead = 14, preferred_day_of_week, preferred_time_of_day } = params
   const now = new Date()
   const rangeEnd = new Date(now.getTime() + days_ahead * 24 * 60 * 60 * 1000)
 
@@ -271,35 +276,59 @@ async function getAvailableSlots(
     }).length
   }
 
+  // Filtre heure selon préférence (matin / après-midi / soir)
+  function matchesTimePreference(date: Date): boolean {
+    if (!preferred_time_of_day) return true
+    const mins = localMinutesSinceMidnight(date, tz)
+    if (preferred_time_of_day === 'morning')   return mins >= 480 && mins < 720   // 8h-12h
+    if (preferred_time_of_day === 'afternoon') return mins >= 720 && mins < 1020  // 12h-17h
+    if (preferred_time_of_day === 'evening')   return mins >= 1020                // 17h+
+    return true
+  }
+
   // Générer les créneaux (intervalles de 30 min)
-  const slots: string[] = []
+  const allSlots: string[] = []
+  const preferredSlots: string[] = []
   const cursor = new Date(now)
   cursor.setMinutes(0, 0, 0)
-  cursor.setHours(cursor.getHours() + 1) // démarrer 1h dans le futur
+  cursor.setHours(cursor.getHours() + 1)
 
-  while (cursor < rangeEnd && slots.length < 10) {
+  while (cursor < rangeEnd && allSlots.length < 20) {
     const cap = capacityAt(cursor)
     if (cap > 0) {
-      // S'assurer que le créneau entier reste dans une période ouverte
       const capAtEnd = capacityAt(new Date(cursor.getTime() + (duration_minutes - 1) * 60 * 1000))
-      if (capAtEnd > 0) {
-        if (concurrentAt(cursor) < cap) {
-          slots.push(cursor.toISOString())
+      if (capAtEnd > 0 && concurrentAt(cursor) < cap) {
+        allSlots.push(cursor.toISOString())
+
+        // Créneau correspond à la préférence jour + heure ?
+        const matchesDay = preferred_day_of_week === undefined || localDayOfWeek(cursor, tz) === preferred_day_of_week
+        if (matchesDay && matchesTimePreference(cursor)) {
+          preferredSlots.push(cursor.toISOString())
         }
       }
     }
     cursor.setMinutes(cursor.getMinutes() + 30)
   }
 
-  if (slots.length === 0) {
-    // Aucun créneau dans les 7 prochains jours — proposer la semaine suivante
+  // Retourner les créneaux préférés s'il y en a, sinon les premiers disponibles
+  const result = preferredSlots.length > 0 ? preferredSlots.slice(0, 5) : allSlots.slice(0, 5)
+
+  if (result.length === 0) {
     return {
       slots: [],
-      message: 'Aucun créneau disponible dans les 7 prochains jours. Voulez-vous que je vérifie la semaine suivante, ou préférez-vous qu\'un membre de l\'équipe vous rappelle ?',
+      message: 'Aucun créneau disponible dans les 14 prochains jours. Un membre de l\'équipe peut vous rappeler pour trouver un moment.',
     }
   }
 
-  return { slots: slots.slice(0, 5) }
+  const hadPreference = preferred_day_of_week !== undefined || preferred_time_of_day !== undefined
+  const foundPreferred = preferredSlots.length > 0
+
+  return {
+    slots: result,
+    note: hadPreference && !foundPreferred
+      ? 'Aucun créneau disponible pour cette préférence. Voici les prochains créneaux disponibles.'
+      : undefined,
+  }
 }
 
 async function bookAppointment(
