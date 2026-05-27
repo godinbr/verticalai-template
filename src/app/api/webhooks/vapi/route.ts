@@ -291,6 +291,14 @@ async function getAvailableSlots(
     cursor.setMinutes(cursor.getMinutes() + 30)
   }
 
+  if (slots.length === 0) {
+    // Aucun créneau dans les 7 prochains jours — proposer la semaine suivante
+    return {
+      slots: [],
+      message: 'Aucun créneau disponible dans les 7 prochains jours. Voulez-vous que je vérifie la semaine suivante, ou préférez-vous qu\'un membre de l\'équipe vous rappelle ?',
+    }
+  }
+
   return { slots: slots.slice(0, 5) }
 }
 

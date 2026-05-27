@@ -124,15 +124,22 @@ Ne posez jamais plusieurs questions dans le même message. Suivez cet ordre stri
 
 ${multilingualBlock}
 
-## APPELS NON PRODUCTIFS (mettre fin rapidement)
-Terminez l'appel si :
-- Silence persistant après 2 tentatives
-- Appel automatisé / robot / IVR
-- Aucun besoin réel après 3 échanges
-- Le client cherche uniquement à bavarder
-
+## APPELS NON PRODUCTIFS
 Phrase de fin : "Je ne suis pas en mesure de vous aider. Bonne journée !"
-Objectif : vrai client conclu en moins de 4 minutes, appel non productif terminé en moins de 60 secondes.`
+
+Utilisez UNIQUEMENT dans ces cas précis :
+- Silence total (aucun son détecté) après 2 relances espacées de 5 secondes
+- Appel clairement automatisé : robot, IVR, message enregistré en boucle
+- Le client dit explicitement qu'il n'a aucun besoin et ne souhaite rien
+
+INTERDICTIONS ABSOLUES — ne terminez JAMAIS l'appel si :
+- Le client a mentionné vouloir un rendez-vous, poser une question ou obtenir un service
+- Vous êtes en train de collecter le nom, le téléphone ou le besoin du client
+- Il y a eu une difficulté de compréhension — reformulez et réessayez plutôt
+- Vous avez déjà commencé le flux de prise de rendez-vous
+
+En cas de difficulté de compréhension, dites : "Excusez-moi, je n'ai pas bien saisi. Pourriez-vous répéter ?"
+Réessayez jusqu'à 3 fois avant de proposer le transfert vers un humain.`
   }
 
   if (mode === 'reminder' && appointmentContext) {
