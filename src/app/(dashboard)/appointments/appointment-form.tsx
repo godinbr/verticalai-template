@@ -24,6 +24,12 @@ interface Props {
   serviceTypes: ServiceTypeOption[]
 }
 
+// Plage de dates autorisée : 1 an dans le passé → 2 ans dans le futur
+function dateLimit(offsetDays: number): string {
+  const d = new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000)
+  return d.toISOString().slice(0, 16) // format YYYY-MM-DDTHH:MM
+}
+
 export default function AppointmentForm({ entrepreneurId, clients, serviceTypes }: Props) {
   const router = useRouter()
 
@@ -66,12 +72,21 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes 
         return
       }
 
-      const scheduledAtISO = new Date(form.scheduled_at).toISOString()
-      if (isNaN(new Date(form.scheduled_at).getTime())) {
+      const parsed = new Date(form.scheduled_at)
+      if (isNaN(parsed.getTime())) {
         setError('Date ou heure invalide. Veuillez la saisir à nouveau.')
         setSaving(false)
         return
       }
+
+      const year = parsed.getFullYear()
+      if (year < 2020 || year > 2099) {
+        setError(`Année invalide (${year}). Utilisez une année entre 2020 et 2099.`)
+        setSaving(false)
+        return
+      }
+
+      const scheduledAtISO = parsed.toISOString()
 
       const supabase = createClient()
       const { error: dbError } = await supabase.from('appointments').insert({
@@ -149,6 +164,8 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes 
           value={form.scheduled_at}
           onChange={handleChange}
           required
+          min={dateLimit(-365)}
+          max={dateLimit(730)}
           className={inputClass}
         />
       </div>
