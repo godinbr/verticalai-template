@@ -327,7 +327,9 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
     transcriber: {
       provider: 'deepgram',
       model: 'nova-2',
-      language: 'multi',  // détection multilingue fr/en/es
+      language: 'fr-CA',      // précision maximale pour le français canadien
+      smartFormat: true,       // formate automatiquement les numéros de téléphone et chiffres
+      endpointing: 500,        // attend 500ms de silence — évite de couper les réponses courtes
     },
     firstMessage: firstMessages[mode]?.[language] ?? firstMessages.inbound[language],
     firstMessageMode: 'assistant-speaks-first',

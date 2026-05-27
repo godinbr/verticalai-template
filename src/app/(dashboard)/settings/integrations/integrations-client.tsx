@@ -180,7 +180,7 @@ export default function IntegrationsClient({
             <p className="text-xs text-red-600">{vapiConfig.error}</p>
           )}
           <p className="text-xs text-gray-500">
-            Voix attendue : <code>azure/fr-CA-SylvieNeural</code> — Transcripteur attendu : <code>deepgram nova-2 lang=multi</code>
+            Voix attendue : <code>azure/fr-CA-SylvieNeural</code> — Transcripteur attendu : <code>deepgram nova-2 lang=fr-CA</code>
           </p>
         </div>
       )}

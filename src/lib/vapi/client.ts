@@ -103,6 +103,8 @@ export interface VapiAssistantPayload {
     provider: 'deepgram'
     model?: string
     language?: string
+    smartFormat?: boolean   // formate automatiquement les chiffres, dates et numéros de tél.
+    endpointing?: number    // ms de silence avant de considérer l'énoncé terminé (défaut ~300ms)
   }
   firstMessage: string
   firstMessageMode?: 'assistant-speaks-first'
