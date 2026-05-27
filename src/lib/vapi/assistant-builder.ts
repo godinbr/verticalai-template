@@ -339,8 +339,9 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
       ? 'No puedo ayudarle. ¡Que tenga un buen día!'
       : 'I\'m unable to help you. Have a great day!',
     maxDurationSeconds: 600,
-    silenceTimeoutSeconds: 30,   // attend 30s avant timeout (défaut Vapi trop court)
-    responseDelaySeconds: 0.5,   // 500ms — laisse le client finir sa réponse complète
+    silenceTimeoutSeconds: 30,
+    responseDelaySeconds: 0.5,
+    backgroundSound: 'off',      // aucun bruit de fond (clavier, bureau, etc.)
     serverUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/vapi`,
     serverUrlSecret: process.env.VAPI_WEBHOOK_SECRET,
     metadata: {
