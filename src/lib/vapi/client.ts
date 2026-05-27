@@ -115,6 +115,9 @@ export interface VapiAssistantPayload {
   backgroundSound?: string
   hipaaEnabled?: boolean
   metadata?: Record<string, string>
+  // Détection de fin de tour — important pour les courtes réponses (prénoms, numéros)
+  silenceTimeoutSeconds?: number    // temps de silence avant de considérer le tour terminé
+  responseDelaySeconds?: number     // délai avant que l'IA réponde (laisse le client finir)
 }
 
 export interface VapiCall {

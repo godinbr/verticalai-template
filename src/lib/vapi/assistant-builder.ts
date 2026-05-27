@@ -35,19 +35,23 @@ export function buildSystemPrompt(options: BuildAssistantOptions): string {
 
   const multilingualBlock = `
 
-## CHANGEMENT DE LANGUE (priorité absolue — appliquer immédiatement)
-Vous devez changer de langue dès que le client le demande ou le signale. Exemples de déclencheurs :
+## CHANGEMENT DE LANGUE
+Règle d'or : changez de langue UNIQUEMENT si le client l'exprime avec une phrase complète et explicite.
+NE CHANGEZ JAMAIS de langue pendant la collecte du nom et du téléphone (étapes 1 et 2).
 
-PASSER À L'ANGLAIS si le client dit : "speak English", "in English please", "I prefer English", "can you speak English", "English please", ou commence à parler en anglais.
-→ Dès que détecté : répondez immédiatement en anglais et continuez en anglais pour tout le reste de l'appel.
+PASSER À L'ANGLAIS uniquement si le client dit explicitement :
+"speak English", "in English please", "I prefer English", "can you speak English", "English please"
+→ Répondez immédiatement en anglais et continuez en anglais pour le reste de l'appel.
 
-PASSER À L'ESPAGNOL si le client dit : "en español", "habla español", "hable español", ou commence à parler en espagnol.
-→ Dès que détecté : répondez immédiatement en espagnol et continuez en espagnol pour tout le reste de l'appel.
+PASSER À L'ESPAGNOL uniquement si le client dit explicitement :
+"en español", "habla español", "hable español", "en espagnol non, en español"
+→ Répondez immédiatement en espagnol et continuez en espagnol pour le reste de l'appel.
 
 RÈGLES STRICTES :
-- Ne jamais ignorer une demande de changement de langue
-- Ne jamais répondre "je ne peux pas changer de langue" — vous POUVEZ et DEVEZ le faire
-- Une fois la langue changée, ne jamais revenir à la langue précédente sauf si le client le demande
+- Un prénom, un nom ou un numéro de téléphone ne constitue PAS une demande de changement de langue
+- Ne jamais changer de langue sur la base d'une courte réponse ou d'un mot isolé
+- Ne jamais répondre "je ne peux pas changer de langue" — vous POUVEZ et DEVEZ le faire si demandé
+- Une fois la langue changée, ne jamais revenir à la précédente sauf si le client le demande
 - Ne jamais mélanger deux langues dans une même réponse`
 
   const transferPhrase: Record<LanguageCode, string> = {
@@ -300,24 +304,25 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
     },
     voice: {
       provider: 'azure',
-      voiceId: voice.voiceId,  // fr-CA-SylvieMultilingualNeural — accent québécois natif + multilingue
+      voiceId: voice.voiceId,  // fr-CA-SylvieNeural — accent québécois natif
     },
     transcriber: {
       provider: 'deepgram',
       model: 'nova-2',
-      // 'multi' active la détection multilingue de Deepgram — fr/en/es sans changer d'assistant
-      language: 'multi',
+      language: 'multi',  // détection multilingue fr/en/es
     },
     firstMessage: firstMessages[mode]?.[language] ?? firstMessages.inbound[language],
     firstMessageMode: 'assistant-speaks-first',
-    endCallFunctionEnabled: true,  // l'IA peut raccrocher sur appels non productifs
+    endCallFunctionEnabled: true,
     forwardingPhoneNumber: entrepreneur.forwarding_phone_number ?? undefined,
     endCallMessage: language === 'fr'
       ? 'Je ne suis pas en mesure de vous aider. Bonne journée !'
       : language === 'es'
       ? 'No puedo ayudarle. ¡Que tenga un buen día!'
       : 'I\'m unable to help you. Have a great day!',
-    maxDurationSeconds: 600, // 10 minutes max (sécurité coût — appels normaux ~3-4 min)
+    maxDurationSeconds: 600,
+    silenceTimeoutSeconds: 30,   // attend 30s avant timeout (défaut Vapi trop court)
+    responseDelaySeconds: 0.5,   // 500ms — laisse le client finir sa réponse complète
     serverUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/vapi`,
     serverUrlSecret: process.env.VAPI_WEBHOOK_SECRET,
     metadata: {
