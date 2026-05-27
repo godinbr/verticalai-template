@@ -257,6 +257,24 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
             },
           },
         },
+        // Outil transferCall — ajouté seulement si un numéro de transfert est configuré
+        ...(entrepreneur.forwarding_phone_number ? [{
+          type: 'transferCall' as const,
+          destinations: [{
+            type: 'number' as const,
+            number: entrepreneur.forwarding_phone_number,
+            message: language === 'fr'
+              ? 'Bien sûr, je vous transfère immédiatement. Veuillez rester en ligne.'
+              : language === 'es'
+              ? 'Por supuesto, lo transfiero de inmediato. Por favor, espere.'
+              : 'Of course, transferring you right away. Please hold.',
+            description: language === 'fr'
+              ? 'Transférer vers un humain si le client le demande'
+              : language === 'es'
+              ? 'Transferir a un humano si el cliente lo solicita'
+              : 'Transfer to a human if the client requests it',
+          }],
+        }] : []),
       ],
     },
     voice: {

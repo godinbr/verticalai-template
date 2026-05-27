@@ -60,7 +60,7 @@ export const vapi = {
 }
 
 // Types Vapi
-export interface VapiTool {
+export interface VapiFunctionTool {
   type: 'function'
   function: {
     name: string
@@ -72,6 +72,18 @@ export interface VapiTool {
     }
   }
 }
+
+export interface VapiTransferCallTool {
+  type: 'transferCall'
+  destinations: Array<{
+    type: 'number'
+    number: string
+    message?: string
+    description?: string
+  }>
+}
+
+export type VapiTool = VapiFunctionTool | VapiTransferCallTool
 
 export interface VapiAssistantPayload {
   name: string
