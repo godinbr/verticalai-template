@@ -7,7 +7,7 @@ export default async function IntegrationsPage() {
 
   const { data: entrepreneur } = await supabase
     .from('entrepreneurs')
-    .select('id, google_calendar_id, twilio_phone_number, vapi_assistant_id')
+    .select('id, google_calendar_id, twilio_phone_number, vapi_assistant_id, vapi_last_synced_at')
     .single()
 
   const googleAuthUrl = entrepreneur
@@ -29,6 +29,7 @@ export default async function IntegrationsPage() {
         googleAuthUrl={googleAuthUrl}
         twilioPhone={entrepreneur?.twilio_phone_number ?? null}
         vapiAssistantId={entrepreneur?.vapi_assistant_id ?? null}
+        vapiLastSyncedAt={entrepreneur?.vapi_last_synced_at ?? null}
       />
     </div>
   )

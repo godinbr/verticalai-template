@@ -32,6 +32,8 @@ export async function POST() {
 
   let assistantId = entrepreneur.vapi_assistant_id
 
+  const syncedAt = new Date().toISOString()
+
   try {
     if (assistantId) {
       const updated = await vapi.updateAssistant(assistantId, payload)
@@ -40,13 +42,6 @@ export async function POST() {
       const created = await vapi.createAssistant(payload)
       assistantId = created.id
       console.log('[vapi/assistant] Created assistant:', created)
-
-      // Sauvegarder l'ID de l'assistant
-      const serviceSupabase = await createServiceClient()
-      await serviceSupabase
-        .from('entrepreneurs')
-        .update({ vapi_assistant_id: assistantId })
-        .eq('id', entrepreneur.id)
     }
   } catch (err) {
     console.error('[vapi/assistant] Vapi API error:', err)
@@ -56,7 +51,14 @@ export async function POST() {
     )
   }
 
-  return NextResponse.json({ assistant_id: assistantId })
+  // Sauvegarder l'ID et l'horodatage de synchronisation
+  const serviceSupabase = await createServiceClient()
+  await serviceSupabase
+    .from('entrepreneurs')
+    .update({ vapi_assistant_id: assistantId, vapi_last_synced_at: syncedAt })
+    .eq('id', entrepreneur.id)
+
+  return NextResponse.json({ assistant_id: assistantId, synced_at: syncedAt })
 }
 
 // GET /api/vapi/assistant — lire la config actuelle de l'assistant dans Vapi

@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { CheckCircle, XCircle, ExternalLink, RefreshCw } from 'lucide-react'
+import { format } from 'date-fns'
+import { fr } from 'date-fns/locale'
 
 interface Props {
   googleConnected: boolean
@@ -10,6 +12,7 @@ interface Props {
   googleAuthUrl: string
   twilioPhone: string | null
   vapiAssistantId: string | null
+  vapiLastSyncedAt: string | null
 }
 
 export default function IntegrationsClient({
@@ -19,12 +22,14 @@ export default function IntegrationsClient({
   googleAuthUrl,
   twilioPhone,
   vapiAssistantId,
+  vapiLastSyncedAt,
 }: Props) {
   const [syncingVapi, setSyncingVapi] = useState(false)
   const [vapiSynced, setVapiSynced] = useState(false)
   const [vapiError, setVapiError] = useState<string | null>(null)
-  const [vapiConfig, setVapiConfig] = useState<Record<string, any> | null>(null)
+  const [vapiConfig, setVapiConfig] = useState<Record<string, unknown> | null>(null)
   const [checkingVapi, setCheckingVapi] = useState(false)
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(vapiLastSyncedAt)
 
   async function checkVapiConfig() {
     setCheckingVapi(true)
@@ -48,6 +53,7 @@ export default function IntegrationsClient({
       const json = await res.json()
       if (res.ok) {
         setVapiSynced(true)
+        setLastSyncedAt(json.synced_at ?? new Date().toISOString())
         setTimeout(() => setVapiSynced(false), 3000)
       } else {
         setVapiError(json.error ?? `Erreur ${res.status}`)
@@ -57,6 +63,11 @@ export default function IntegrationsClient({
     } finally {
       setSyncingVapi(false)
     }
+  }
+
+  function formatSyncDate(iso: string): string {
+    const d = new Date(iso)
+    return format(d, "d MMM yyyy 'à' HH:mm", { locale: fr })
   }
 
   const integrations = [
@@ -83,9 +94,10 @@ export default function IntegrationsClient({
     {
       id: 'vapi',
       name: 'Agent vocal IA (Vapi)',
-      description: 'L\'assistant IA qui répond aux appels et prend les rendez-vous. Synchronisez après chaque modification de la FAQ.',
+      description: "L'assistant IA qui répond aux appels et prend les rendez-vous. Synchronisez après chaque modification de la FAQ.",
       connected: vapiConnected,
       detail: vapiAssistantId ? `ID : ${vapiAssistantId.slice(0, 8)}...` : null,
+      syncedAt: lastSyncedAt,
       action: (
         <button
           onClick={syncVapiAssistant}
@@ -93,7 +105,7 @@ export default function IntegrationsClient({
           className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${syncingVapi ? 'animate-spin' : ''}`} />
-          {syncingVapi ? 'Synchronisation...' : vapiSynced ? 'Synchronisé ✓' : vapiConnected ? 'Resynchroniser' : 'Créer l\'assistant'}
+          {syncingVapi ? 'Synchronisation...' : vapiSynced ? 'Synchronisé ✓' : vapiConnected ? 'Resynchroniser' : "Créer l'assistant"}
         </button>
       ),
     },
@@ -103,6 +115,7 @@ export default function IntegrationsClient({
       description: 'Numéro de téléphone pour les appels entrants/sortants et les SMS. Configurez votre numéro dans le tableau de bord Twilio.',
       connected: twilioConnected,
       detail: twilioPhone ? `Numéro : ${twilioPhone}` : null,
+      syncedAt: null,
       action: (
         <a
           href="https://console.twilio.com"
@@ -142,6 +155,11 @@ export default function IntegrationsClient({
               {integration.detail && (
                 <p className="text-xs text-gray-400 mt-1 font-mono">{integration.detail}</p>
               )}
+              {'syncedAt' in integration && integration.syncedAt && (
+                <p className="text-xs text-gray-400 mt-1">
+                  Dernière synchro : {formatSyncDate(integration.syncedAt)}
+                </p>
+              )}
             </div>
             <div className="shrink-0">{integration.action}</div>
           </div>
@@ -171,13 +189,13 @@ export default function IntegrationsClient({
           </div>
           {vapiConfig && !vapiConfig.error && (
             <div className="bg-white rounded-lg border p-3 font-mono text-xs space-y-1 text-gray-700">
-              <div><span className="text-gray-400">voice: </span>{vapiConfig.voice?.provider}/{vapiConfig.voice?.voiceId}</div>
-              <div><span className="text-gray-400">transcriber: </span>{vapiConfig.transcriber?.provider} • {vapiConfig.transcriber?.model} • lang={vapiConfig.transcriber?.language ?? 'non défini'}</div>
-              <div><span className="text-gray-400">model: </span>{vapiConfig.model?.provider}/{vapiConfig.model?.model}</div>
+              <div><span className="text-gray-400">voice: </span>{(vapiConfig.voice as Record<string,string>)?.provider}/{(vapiConfig.voice as Record<string,string>)?.voiceId}</div>
+              <div><span className="text-gray-400">transcriber: </span>{(vapiConfig.transcriber as Record<string,string>)?.provider} • {(vapiConfig.transcriber as Record<string,string>)?.model} • lang={((vapiConfig.transcriber as Record<string,string>)?.language) ?? 'non défini'}</div>
+              <div><span className="text-gray-400">model: </span>{(vapiConfig.model as Record<string,string>)?.provider}/{(vapiConfig.model as Record<string,string>)?.model}</div>
             </div>
           )}
           {vapiConfig?.error && (
-            <p className="text-xs text-red-600">{vapiConfig.error}</p>
+            <p className="text-xs text-red-600">{vapiConfig.error as string}</p>
           )}
           <p className="text-xs text-gray-500">
             Voix attendue : <code>azure/fr-CA-SylvieNeural</code> — Transcripteur attendu : <code>deepgram nova-2 lang=fr-CA</code>
