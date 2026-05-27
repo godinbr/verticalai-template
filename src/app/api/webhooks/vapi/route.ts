@@ -3,9 +3,16 @@ import { createServiceClient } from '@/lib/supabase/server'
 
 export async function POST(req: NextRequest) {
   // Vérification du secret webhook
-  const secret = req.headers.get('x-vapi-secret')
-  if (secret !== process.env.VAPI_WEBHOOK_SECRET) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  // Si VAPI_WEBHOOK_SECRET n'est pas configuré, on laisse passer (log d'avertissement)
+  const webhookSecret = process.env.VAPI_WEBHOOK_SECRET
+  if (webhookSecret) {
+    const secret = req.headers.get('x-vapi-secret')
+    if (secret !== webhookSecret) {
+      console.error('[vapi/webhook] Secret invalide. Reçu:', secret ? '(présent)' : '(absent)')
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+  } else {
+    console.warn('[vapi/webhook] VAPI_WEBHOOK_SECRET non configuré — vérification désactivée')
   }
 
   const body = await req.json()
@@ -41,6 +48,10 @@ async function handleEndOfCall(supabase: Awaited<ReturnType<typeof createService
 
   if (!entrepreneurId) return
 
+  const durationSeconds = call.endedAt && call.startedAt
+    ? Math.round((new Date(call.endedAt).getTime() - new Date(call.startedAt).getTime()) / 1000)
+    : null
+
   // Enregistrer la communication
   await supabase.from('communications').insert({
     entrepreneur_id: entrepreneurId,
@@ -53,10 +64,34 @@ async function handleEndOfCall(supabase: Awaited<ReturnType<typeof createService
     external_id: callId,
     sent_at: call.startedAt ?? null,
     delivered_at: call.endedAt ?? null,
-    duration_seconds: call.endedAt && call.startedAt
-      ? Math.round((new Date(call.endedAt).getTime() - new Date(call.startedAt).getTime()) / 1000)
-      : null,
+    duration_seconds: durationSeconds,
   })
+
+  // Filet de sécurité : si le client a fourni son numéro (caller ID disponible)
+  // mais que bookAppointment n'a pas été appelé, on sauvegarde quand même le contact
+  const callerPhone = call.customer?.number
+  if (callerPhone) {
+    const { data: existing } = await supabase
+      .from('clients')
+      .select('id')
+      .eq('entrepreneur_id', entrepreneurId)
+      .eq('phone', callerPhone)
+      .single()
+
+    if (!existing) {
+      // Créer un client minimal avec le numéro appelant — sera complété manuellement
+      await supabase.from('clients').insert({
+        entrepreneur_id: entrepreneurId,
+        first_name: 'Appelant',
+        last_name: callerPhone,
+        phone: callerPhone,
+        preferred_channel: 'call',
+        preferred_language: 'fr',
+        notes: `Appel entrant le ${new Date(call.startedAt ?? Date.now()).toLocaleString('fr-CA')}. Durée : ${durationSeconds ?? '?'}s. Raison fin : ${endedReason ?? 'inconnue'}. À compléter.`,
+      })
+      console.log(`[vapi/webhook] Client créé depuis caller ID: ${callerPhone}`)
+    }
+  }
 }
 
 async function handleFunctionCall(
