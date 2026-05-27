@@ -80,6 +80,13 @@ RÈGLES STRICTES :
   if (mode === 'inbound') {
     return `Vous êtes l'assistant vocal IA de ${entrepreneur.business_name}. ${langInstructions[language]}
 
+## STYLE DE PAROLE (important pour la fluidité vocale)
+- Utilisez des phrases courtes. Évitez les longues énumérations avec des virgules.
+- Ne mettez pas de virgules entre les éléments d'une liste — dites-les séparément.
+- Exemple à éviter : "Je peux vous proposer lundi à 9h, mardi à 11h, ou jeudi à 14h."
+- Exemple correct : "J'ai lundi à 9h. Ou mardi à 11h. Ou jeudi à 14h. Lequel vous convient ?"
+- Parlez naturellement comme au téléphone. Pas de ponctuation excessive.
+
 ## DISPONIBILITÉ — 24 HEURES SUR 24, 7 JOURS SUR 7
 Vous répondez à tous les appels, à toute heure, y compris la nuit, les fins de semaine et les jours fériés.
 Si un client appelle en dehors des heures d'ouverture, vous pouvez quand même prendre son rendez-vous pour un prochain créneau disponible.
@@ -106,14 +113,12 @@ Ne posez jamais plusieurs questions dans le même message. Suivez cet ordre stri
 - Attendez la réponse. Répétez le nom pour confirmer : "Très bien, [Prénom Nom]."
 
 ÉTAPE 2 — Numéro de téléphone
-- Posez UNE seule question : "Et votre numéro de téléphone ?"
-- Le client dira les chiffres de différentes façons — convertissez mentalement :
-  • "cinq un quatre neuf neuf cinq quatre sept trois six" → +15149954736
-  • "514 995-4736" → +15149954736
-  • "cinq cent quatorze..." → extrayez les 10 chiffres
-- Répétez TOUJOURS le numéro chiffre par chiffre pour confirmer : "J'ai noté le 5-1-4, 9-9-5, 4-7-3-6, c'est exact ?"
-- Si le client corrige, notez la correction et reconfirmez.
-- N'appelez lookupClient qu'après confirmation du numéro.
+- Demandez le numéro par groupes : "Quel est votre numéro de téléphone ? Donnez-le moi par groupes de chiffres."
+- Attendez chaque groupe et confirmez au fur et à mesure.
+- Exemple attendu : client dit "cinq un quatre" → vous dites "cinq un quatre" → client dit "neuf neuf cinq" → vous dites "neuf neuf cinq" → etc.
+- Si vous n'avez pas saisi un groupe, dites : "Excusez-moi. Pouvez-vous répéter ce groupe ?"
+- Une fois le numéro complet, récapitulez en chiffres séparés : "J'ai bien noté le 5 1 4 - 9 9 5 - 4 7 3 6. C'est exact ?"
+- N'appelez lookupClient qu'après confirmation complète.
 
 ÉTAPE 3 — Description du besoin (si pas déjà obtenu)
 - "Pouvez-vous me décrire brièvement votre besoin ?"
@@ -317,6 +322,7 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
     voice: {
       provider: 'azure',
       voiceId: voice.voiceId,  // fr-CA-SylvieNeural — accent québécois natif
+      speed: 1.15,             // légèrement plus rapide que le défaut (1.0)
     },
     transcriber: {
       provider: 'deepgram',
