@@ -58,27 +58,46 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes 
     setSaving(true)
     setError(null)
 
-    const supabase = createClient()
-    const { error: dbError } = await supabase.from('appointments').insert({
-      entrepreneur_id: entrepreneurId,
-      client_id: form.client_id,
-      service_type_id: form.service_type_id || null,
-      scheduled_at: new Date(form.scheduled_at).toISOString(),
-      duration_minutes: Number(form.duration_minutes),
-      problem_description: form.problem_description || null,
-      notes: form.notes || null,
-      created_via: 'manual',
-      status: 'scheduled',
-    })
+    try {
+      // Valider la date avant la conversion
+      if (!form.scheduled_at) {
+        setError('Veuillez sélectionner une date et une heure.')
+        setSaving(false)
+        return
+      }
 
-    if (dbError) {
-      setError(dbError.message)
+      const scheduledAtISO = new Date(form.scheduled_at).toISOString()
+      if (isNaN(new Date(form.scheduled_at).getTime())) {
+        setError('Date ou heure invalide. Veuillez la saisir à nouveau.')
+        setSaving(false)
+        return
+      }
+
+      const supabase = createClient()
+      const { error: dbError } = await supabase.from('appointments').insert({
+        entrepreneur_id: entrepreneurId,
+        client_id: form.client_id,
+        service_type_id: form.service_type_id || null,
+        scheduled_at: scheduledAtISO,
+        duration_minutes: Number(form.duration_minutes),
+        problem_description: form.problem_description || null,
+        notes: form.notes || null,
+        created_via: 'manual',
+        status: 'scheduled',
+      })
+
+      if (dbError) {
+        setError(dbError.message)
+        setSaving(false)
+        return
+      }
+
+      router.push('/appointments')
+      router.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Une erreur inattendue est survenue.')
       setSaving(false)
-      return
     }
-
-    router.push('/appointments')
-    router.refresh()
   }
 
   const inputClass =

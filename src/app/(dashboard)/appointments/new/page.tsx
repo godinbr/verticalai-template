@@ -2,6 +2,9 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import AppointmentForm from '../appointment-form'
 
+// Toujours recalculer la liste clients/services (évite le cache stale après création d'un nouveau client)
+export const dynamic = 'force-dynamic'
+
 export default async function NewAppointmentPage() {
   const supabase = await createClient()
 
