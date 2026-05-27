@@ -1,13 +1,14 @@
 import type { VapiAssistantPayload } from './client'
 import type { Entrepreneur, FaqEntry, ServiceType, LanguageCode } from '@/types/database'
 
-// Azure TTS — fr-CA-SylvieMultilingualNeural
-// Voix québécoise native avec support multilingue intégré (FR/EN/ES).
-// Nettement plus naturelle que OpenAI nova qui parle français avec un accent anglophone.
+// Azure TTS — fr-CA-SylvieNeural
+// Voix québécoise native, naturelle et claire.
+// Le multilingue (EN/ES) est géré par le system prompt + Deepgram language:'multi' —
+// la voix TTS lit ce que le LLM génère quelle que soit la langue.
 const VOICE_IDS: Record<LanguageCode, { voiceId: string; label: string }> = {
-  fr: { voiceId: 'fr-CA-SylvieMultilingualNeural', label: 'Sylvie (Québec — Multilingue)' },
-  en: { voiceId: 'fr-CA-SylvieMultilingualNeural', label: 'Sylvie (Quebec — Multilingual)' },
-  es: { voiceId: 'fr-CA-SylvieMultilingualNeural', label: 'Sylvie (Quebec — Multilingüe)' },
+  fr: { voiceId: 'fr-CA-SylvieNeural', label: 'Sylvie (Québec)' },
+  en: { voiceId: 'fr-CA-SylvieNeural', label: 'Sylvie (Quebec)' },
+  es: { voiceId: 'fr-CA-SylvieNeural', label: 'Sylvie (Quebec)' },
 }
 
 interface BuildAssistantOptions {
