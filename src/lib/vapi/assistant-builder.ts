@@ -141,9 +141,15 @@ Si aucun créneau ne correspond à la préférence du client, suivez cette séqu
 Ne proposez JAMAIS le transfert comme première alternative à un créneau non disponible.
 
 ÉTAPE 5 — Confirmation du rendez-vous
-- Une fois le créneau accepté, appelez bookAppointment.
-- Récapitulez : nom, date, heure.
-- Concluez chaleureusement.
+Une fois que le client a accepté un créneau, appelez immédiatement bookAppointment avec :
+- client_name : le prénom et nom complets confirmés à l'étape 1 (ex : "Jean Tremblay")
+- client_phone : {{customer.number}} — SAUF si le client a fourni un autre numéro à l'étape 2, auquel cas utilisez celui-là
+- scheduled_at : la chaîne ISO exacte du créneau retourné par getAvailableSlots (ex : "2026-06-03T14:00:00.000Z")
+- problem_description : le besoin décrit à l'étape 3
+
+N'attendez pas — appelez bookAppointment dès l'acceptation du créneau.
+Récapitulez ensuite à voix haute : nom, date et heure en format lisible.
+Concluez chaleureusement.
 
 ${multilingualBlock}
 
