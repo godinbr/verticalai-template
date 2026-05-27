@@ -7,6 +7,7 @@ import { fr } from 'date-fns/locale'
 
 interface Props {
   googleConnected: boolean
+  googleAccountEmail: string | null
   twilioConnected: boolean
   vapiConnected: boolean
   googleAuthUrl: string
@@ -17,6 +18,7 @@ interface Props {
 
 export default function IntegrationsClient({
   googleConnected,
+  googleAccountEmail,
   twilioConnected,
   vapiConnected,
   googleAuthUrl,
@@ -76,7 +78,9 @@ export default function IntegrationsClient({
       name: 'Google Calendar',
       description: 'Synchronise les rendez-vous avec votre Google Calendar. Requis pour la prise de RDV.',
       connected: googleConnected,
-      detail: googleConnected ? 'Calendrier principal connecté' : null,
+      detail: googleConnected
+        ? (googleAccountEmail ?? 'Calendrier principal connecté')
+        : null,
       action: (
         <a
           href={googleAuthUrl}

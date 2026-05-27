@@ -18,12 +18,27 @@ export async function GET(req: NextRequest) {
 
     const tokens = await exchangeCodeForTokens(code)
 
+    // Récupérer l'adresse email du compte Google connecté
+    let googleAccountEmail: string | null = null
+    try {
+      const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${tokens.access_token}` },
+      })
+      if (userInfoRes.ok) {
+        const userInfo = await userInfoRes.json()
+        googleAccountEmail = userInfo.email ?? null
+      }
+    } catch {
+      // Non bloquant — on continue sans l'email
+    }
+
     // Stocker le refresh token de façon sécurisée dans Supabase
     const serviceSupabase = await createServiceClient()
     await serviceSupabase
       .from('entrepreneurs')
       .update({
-        google_calendar_id: 'primary', // utilise le calendrier principal par défaut
+        google_calendar_id: 'primary',
+        google_account_email: googleAccountEmail,
       })
       .eq('id', state)
 
