@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
-import { Plus, Search, Phone, Mail, MessageSquare } from 'lucide-react'
+import { Plus, Search, Phone, Mail, MessageSquare, Calendar } from 'lucide-react'
+import { format, isToday, isTomorrow, isThisWeek } from 'date-fns'
+import { fr } from 'date-fns/locale'
 import type { Client } from '@/types/database'
 
 const CHANNEL_ICONS = {
@@ -19,6 +21,29 @@ const LANG_LABELS = {
   fr: 'FR',
   en: 'EN',
   es: 'ES',
+}
+
+function formatApptDate(dateStr: string): string {
+  const date = new Date(dateStr)
+  if (isToday(date))    return `Aujourd'hui ${format(date, 'HH:mm')}`
+  if (isTomorrow(date)) return `Demain ${format(date, 'HH:mm')}`
+  if (isThisWeek(date)) return format(date, 'EEEE HH:mm', { locale: fr })
+  return format(date, 'd MMM, HH:mm', { locale: fr })
+}
+
+function apptUrgency(dateStr: string): string {
+  const date = new Date(dateStr)
+  if (isToday(date))    return 'text-orange-600 bg-orange-50'
+  if (isTomorrow(date)) return 'text-amber-600 bg-amber-50'
+  if (isThisWeek(date)) return 'text-blue-600 bg-blue-50'
+  return 'text-gray-600 bg-gray-50'
+}
+
+type NextAppt = {
+  client_id: string
+  scheduled_at: string
+  problem_description: string | null
+  service_types: { name_fr: string } | null
 }
 
 export default async function ClientsPage({
@@ -42,6 +67,28 @@ export default async function ClientsPage({
   }
 
   const { data: clients } = await query.limit(50)
+
+  // Récupérer le prochain RDV pour chaque client en une seule requête
+  const clientIds = (clients ?? []).map((c: Client) => c.id)
+  const now = new Date().toISOString()
+
+  const { data: allNextAppts } = clientIds.length > 0
+    ? await supabase
+        .from('appointments')
+        .select('client_id, scheduled_at, problem_description, service_types(name_fr)')
+        .in('client_id', clientIds)
+        .gte('scheduled_at', now)
+        .neq('status', 'cancelled')
+        .order('scheduled_at', { ascending: true })
+    : { data: [] }
+
+  // Map clientId → prochain RDV (le premier dans l'ordre chronologique)
+  const nextApptMap = new Map<string, NextAppt>()
+  for (const appt of (allNextAppts ?? []) as NextAppt[]) {
+    if (!nextApptMap.has(appt.client_id)) {
+      nextApptMap.set(appt.client_id, appt)
+    }
+  }
 
   return (
     <div className="p-8">
@@ -86,15 +133,23 @@ export default async function ClientsPage({
               <tr className="border-b bg-gray-50">
                 <th className="text-left px-6 py-3 font-medium text-gray-500">Client</th>
                 <th className="text-left px-6 py-3 font-medium text-gray-500">Téléphone</th>
-                <th className="text-left px-6 py-3 font-medium text-gray-500">Courriel</th>
-                <th className="text-left px-6 py-3 font-medium text-gray-500">Canal préféré</th>
-                <th className="text-left px-6 py-3 font-medium text-gray-500">Langue</th>
+                <th className="text-left px-6 py-3 font-medium text-gray-500">Canal</th>
+                <th className="text-left px-6 py-3 font-medium text-gray-500">
+                  <span className="flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5" />
+                    Prochain RDV
+                  </span>
+                </th>
+                <th className="text-left px-6 py-3 font-medium text-gray-500">Raison du RDV</th>
                 <th className="px-6 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y">
               {clients.map((client: Client) => {
                 const Icon = CHANNEL_ICONS[client.preferred_channel]
+                const nextAppt = nextApptMap.get(client.id)
+                const raison = nextAppt?.service_types?.name_fr ?? nextAppt?.problem_description ?? null
+
                 return (
                   <tr key={client.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4">
@@ -107,13 +162,12 @@ export default async function ClientsPage({
                             {client.first_name} {client.last_name}
                           </div>
                           {client.notes && (
-                            <div className="text-xs text-gray-400 truncate max-w-[200px]">{client.notes}</div>
+                            <div className="text-xs text-gray-400 truncate max-w-[180px]">{client.notes}</div>
                           )}
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4 text-gray-600">{client.phone ?? '—'}</td>
-                    <td className="px-6 py-4 text-gray-600">{client.email ?? '—'}</td>
                     <td className="px-6 py-4">
                       <span className="inline-flex items-center gap-1.5 text-gray-600">
                         <Icon className="w-3.5 h-3.5" />
@@ -121,9 +175,23 @@ export default async function ClientsPage({
                       </span>
                     </td>
                     <td className="px-6 py-4">
-                      <span className="text-xs font-medium bg-gray-100 text-gray-700 px-2 py-1 rounded">
-                        {LANG_LABELS[client.preferred_language]}
-                      </span>
+                      {nextAppt ? (
+                        <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full ${apptUrgency(nextAppt.scheduled_at)}`}>
+                          <Calendar className="w-3 h-3" />
+                          {formatApptDate(nextAppt.scheduled_at)}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400 text-xs">—</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      {raison ? (
+                        <span className="text-gray-600 truncate max-w-[200px] block" title={raison}>
+                          {raison.length > 40 ? raison.slice(0, 40) + '…' : raison}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400 text-xs">—</span>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-right">
                       <Link
