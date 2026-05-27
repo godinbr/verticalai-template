@@ -27,6 +27,11 @@ export async function POST(req: NextRequest) {
       await handleEndOfCall(supabase, message)
       break
 
+    // Format moderne (assistants avec tools array) — Vapi envoie tool-calls
+    case 'tool-calls':
+      return await handleToolCalls(supabase, message)
+
+    // Format legacy (assistants sans tools array) — conserver pour compatibilité
     case 'function-call':
       return await handleFunctionCall(supabase, message, req)
 
@@ -35,6 +40,7 @@ export async function POST(req: NextRequest) {
       break
 
     default:
+      console.log('[vapi/webhook] Événement non géré:', message.type)
       break
   }
 
@@ -130,6 +136,68 @@ async function handleFunctionCall(
     default:
       return NextResponse.json({ result: 'Fonction inconnue' })
   }
+}
+
+// Gestionnaire format moderne Vapi (tool-calls) — utilisé quand l'assistant a des tools déclarés
+async function handleToolCalls(
+  supabase: Awaited<ReturnType<typeof createServiceClient>>,
+  message: ToolCallsMessage
+): Promise<NextResponse> {
+  const { toolCallList, call } = message
+  const entrepreneurId = call?.metadata?.entrepreneur_id
+
+  if (!entrepreneurId) {
+    console.error('[vapi/webhook] tool-calls: entrepreneur_id manquant dans call.metadata')
+    return NextResponse.json({
+      results: toolCallList.map((tc) => ({
+        toolCallId: tc.id,
+        result: 'Erreur: entrepreneur non identifié',
+      })),
+    })
+  }
+
+  const results: Array<{ toolCallId: string; result: string }> = []
+
+  for (const toolCall of toolCallList) {
+    const name = toolCall.function.name
+    const params = typeof toolCall.function.arguments === 'string'
+      ? JSON.parse(toolCall.function.arguments)
+      : toolCall.function.arguments
+
+    console.log(`[vapi/webhook] tool-calls: ${name}`, JSON.stringify(params))
+
+    let result: unknown
+    try {
+      switch (name) {
+        case 'getAvailableSlots':
+          result = await getAvailableSlots(supabase, entrepreneurId, params)
+          break
+        case 'bookAppointment':
+          result = await bookAppointment(supabase, entrepreneurId, params, call)
+          break
+        case 'lookupClient':
+          result = await lookupClient(supabase, entrepreneurId, params)
+          break
+        case 'saveSurveyResponse':
+          await saveSurveyResponse(supabase, entrepreneurId, params)
+          result = { success: true, message: 'Réponse enregistrée.' }
+          break
+        case 'transferCall':
+          // Transfert géré nativement par Vapi — on confirme simplement
+          result = { success: true }
+          break
+        default:
+          result = { error: `Fonction inconnue: ${name}` }
+      }
+    } catch (err) {
+      console.error(`[vapi/webhook] Erreur dans ${name}:`, err)
+      result = { error: 'Erreur interne. Veuillez réessayer.' }
+    }
+
+    results.push({ toolCallId: toolCall.id, result: JSON.stringify(result) })
+  }
+
+  return NextResponse.json({ results })
 }
 
 async function handleStatusUpdate(supabase: Awaited<ReturnType<typeof createServiceClient>>, message: StatusUpdateMessage) {
@@ -539,4 +607,22 @@ interface StatusUpdateMessage {
   type: 'status-update'
   status: string
   call: { id: string; metadata?: Record<string, string> }
+}
+
+// Format moderne Vapi — utilisé quand l'assistant a des tools déclarés dans model.tools
+interface ToolCallsMessage {
+  type: 'tool-calls'
+  call: {
+    id: string
+    customer?: { number: string; name?: string }
+    metadata?: Record<string, string>
+  }
+  toolCallList: Array<{
+    id: string
+    type: 'function'
+    function: {
+      name: string
+      arguments: string | Record<string, unknown>
+    }
+  }>
 }
