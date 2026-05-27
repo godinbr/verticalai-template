@@ -28,7 +28,7 @@ export function buildSystemPrompt(options: BuildAssistantOptions): string {
   const { entrepreneur, faqEntries, serviceTypes, language = 'fr', mode = 'inbound', appointmentContext } = options
 
   const langInstructions: Record<LanguageCode, string> = {
-    fr: "Vous communiquez par défaut en français canadien. Soyez chaleureux, professionnel et concis.",
+    fr: "Vous communiquez par défaut en français canadien. Soyez chaleureux, professionnel et concis. Utilisez TOUJOURS le vouvoiement (vous, votre, vos) — ne tutoyez JAMAIS le client, même s'il vous tutoie.",
     en: "You communicate in English by default. Be warm, professional and concise.",
     es: "Se comunica en español de forma predeterminada. Sea cálido, profesional y conciso.",
   }
