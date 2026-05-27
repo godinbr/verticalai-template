@@ -49,7 +49,8 @@ export async function POST(req: NextRequest) {
 
 async function handleEndOfCall(supabase: Awaited<ReturnType<typeof createServiceClient>>, message: EndOfCallMessage) {
   const { call, transcript, endedReason } = message
-  const entrepreneurId = call.metadata?.entrepreneur_id
+  const entrepreneurId = extractEntrepreneurId(call)
+  console.log(`[vapi/webhook] end-of-call: entrepreneur_id=${entrepreneurId ?? '(manquant)'} call=${call.id}`)
   const callId = call.id
 
   if (!entrepreneurId) return
@@ -106,7 +107,7 @@ async function handleFunctionCall(
   _req: NextRequest
 ): Promise<NextResponse> {
   const { functionCall, call } = message
-  const entrepreneurId = call.metadata?.entrepreneur_id
+  const entrepreneurId = extractEntrepreneurId(call)
 
   if (!entrepreneurId) {
     return NextResponse.json({ result: 'Erreur: entrepreneur non identifié' })
@@ -144,10 +145,12 @@ async function handleToolCalls(
   message: ToolCallsMessage
 ): Promise<NextResponse> {
   const { toolCallList, call } = message
-  const entrepreneurId = call?.metadata?.entrepreneur_id
+  const entrepreneurId = extractEntrepreneurId(call)
+
+  console.log(`[vapi/webhook] tool-calls: entrepreneur_id=${entrepreneurId ?? '(manquant)'} call=${call?.id}`)
 
   if (!entrepreneurId) {
-    console.error('[vapi/webhook] tool-calls: entrepreneur_id manquant dans call.metadata')
+    console.error('[vapi/webhook] tool-calls: entrepreneur_id manquant dans call.metadata ET call.assistant.metadata')
     return NextResponse.json({
       results: toolCallList.map((tc) => ({
         toolCallId: tc.id,
@@ -202,7 +205,7 @@ async function handleToolCalls(
 
 async function handleStatusUpdate(supabase: Awaited<ReturnType<typeof createServiceClient>>, message: StatusUpdateMessage) {
   const { call, status } = message
-  const entrepreneurId = call.metadata?.entrepreneur_id
+  const entrepreneurId = extractEntrepreneurId(call)
   if (!entrepreneurId || status !== 'in-progress') return
 
   // Marquer l'appel comme en cours dans les communications
@@ -587,16 +590,29 @@ async function saveSurveyResponse(
 }
 
 // Types des messages Vapi
+// Extrait l'entrepreneur_id depuis call.metadata OU call.assistant.metadata (appels entrants)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function extractEntrepreneurId(call: any): string | undefined {
+  return call?.metadata?.entrepreneur_id ?? call?.assistant?.metadata?.entrepreneur_id
+}
+
 interface EndOfCallMessage {
   type: 'end-of-call-report'
-  call: { id: string; startedAt?: string; endedAt?: string; metadata?: Record<string, string> }
+  call: {
+    id: string
+    startedAt?: string
+    endedAt?: string
+    customer?: { number: string; name?: string }
+    metadata?: Record<string, string>
+    assistant?: { metadata?: Record<string, string> }
+  }
   transcript?: string
   endedReason?: string
 }
 
 interface FunctionCallMessage {
   type: 'function-call'
-  call: { id: string; metadata?: Record<string, string> }
+  call: { id: string; metadata?: Record<string, string>; assistant?: { metadata?: Record<string, string> } }
   functionCall: {
     name: string
     parameters: Record<string, unknown>
@@ -606,7 +622,7 @@ interface FunctionCallMessage {
 interface StatusUpdateMessage {
   type: 'status-update'
   status: string
-  call: { id: string; metadata?: Record<string, string> }
+  call: { id: string; metadata?: Record<string, string>; assistant?: { metadata?: Record<string, string> } }
 }
 
 // Format moderne Vapi — utilisé quand l'assistant a des tools déclarés dans model.tools
@@ -616,6 +632,8 @@ interface ToolCallsMessage {
     id: string
     customer?: { number: string; name?: string }
     metadata?: Record<string, string>
+    // Pour les appels entrants, Vapi stocke les metadata de l'assistant ici plutôt que dans call.metadata
+    assistant?: { metadata?: Record<string, string> }
   }
   toolCallList: Array<{
     id: string

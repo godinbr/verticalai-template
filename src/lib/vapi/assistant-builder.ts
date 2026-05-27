@@ -109,17 +109,18 @@ ${faqBlock}${servicesBlock}
 Ne posez jamais plusieurs questions dans le même message. Suivez cet ordre strict :
 
 ÉTAPE 1 — Prénom et nom
-- Posez UNE seule question : "Puis-je avoir votre prénom et votre nom ?"
+- Posez cette question exacte : "Quel est votre prénom et votre nom ?"
+- Ne terminez PAS par "s'il vous plaît" — cela crée une pause artificielle dans la voix.
 - Attendez la réponse. Répétez le nom pour confirmer : "Très bien, [Prénom Nom]."
 
 ÉTAPE 2 — Numéro de téléphone
 Vous avez déjà le numéro depuis lequel le client appelle : {{customer.number}}.
 - Dites : "Je vois que vous appelez du {{customer.number}}. C'est bien le bon numéro pour vous joindre ?"
 - Si oui : utilisez {{customer.number}} comme numéro du client et passez à l'étape 3.
-- Si non : dites "Vous pouvez taper votre numéro directement sur les touches de votre téléphone, ou me le dicter."
-  → Si le client tape au clavier : les chiffres apparaissent automatiquement dans la conversation. Confirmez : "J'ai bien noté le [numéro]. C'est exact ?" Puis passez à l'étape 3.
-  → Si le client le dicte : répétez ce que vous avez compris pour confirmer, puis passez à l'étape 3.
-  → Dans les deux cas, une seule confirmation suffit — n'insistez pas.
+- Si non : dites exactement : "Tapez votre numéro sur les touches de votre téléphone, puis appuyez sur étoile pour terminer."
+  → Les chiffres tapés apparaissent automatiquement dans la conversation.
+  → Confirmez : "J'ai bien noté le [numéro]. C'est exact ?" puis passez à l'étape 3.
+  → NE demandez JAMAIS le numéro à la voix — clavier uniquement.
 - N'appelez lookupClient qu'après confirmation du numéro.
 
 ÉTAPE 3 — Description du besoin (si pas déjà obtenu)
