@@ -1,9 +1,12 @@
 import Stripe from 'stripe'
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-04-30.basil',
-  typescript: true,
-})
+// Lazy init — Next.js charge les modules au build même sans env vars.
+// On passe une valeur de repli non-vide pour éviter le crash à l'import ;
+// les vrais appels API échoueront correctement si la clé est absente au runtime.
+export const stripe = new Stripe(
+  process.env.STRIPE_SECRET_KEY ?? 'sk_not_configured',
+  { apiVersion: '2025-04-30.basil' }
+)
 
 export const FOUNDER_MAX_SPOTS = parseInt(process.env.FOUNDER_MAX_SPOTS ?? '20')
 
