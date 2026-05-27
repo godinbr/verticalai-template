@@ -151,7 +151,13 @@ Une fois que le client a accepté un créneau, appelez immédiatement bookAppoin
 - problem_description : le besoin décrit à l'étape 3
 
 N'attendez pas — appelez bookAppointment dès l'acceptation du créneau.
-Récapitulez ensuite à voix haute : nom, date et heure en format lisible.
+Récapitulez à voix haute : nom, date et heure en format lisible.
+
+Puis, selon le résultat retourné par bookAppointment :
+- Si preferred_channel = "sms" : dites "Vous recevrez une confirmation par texto sous peu."
+- Si preferred_channel = "call" ET reminder_scheduled = true : dites "Nous vous téléphonerons la veille pour vous rappeler votre rendez-vous."
+- Si preferred_channel = "call" ET reminder_scheduled = false : ne mentionnez pas de rappel.
+
 Concluez chaleureusement.
 
 ${multilingualBlock}

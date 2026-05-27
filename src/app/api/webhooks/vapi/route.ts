@@ -459,6 +459,28 @@ async function getAvailableSlots(
   }
 }
 
+// Détecte le type de ligne via Twilio Lookup v2 — retourne 'mobile' | 'landline' | 'unknown'
+async function detectLineType(phone: string): Promise<'mobile' | 'landline' | 'unknown'> {
+  const accountSid = process.env.TWILIO_ACCOUNT_SID
+  const authToken  = process.env.TWILIO_AUTH_TOKEN
+  if (!accountSid || !authToken) return 'unknown'
+
+  try {
+    const url = `https://lookups.twilio.com/v2/PhoneNumbers/${encodeURIComponent(phone)}?Fields=line_type_intelligence`
+    const res = await fetch(url, {
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`,
+      },
+    })
+    if (!res.ok) return 'unknown'
+    const data = await res.json()
+    const type: string = data?.line_type_intelligence?.type ?? 'unknown'
+    return type === 'mobile' ? 'mobile' : type === 'unknown' ? 'unknown' : 'landline'
+  } catch {
+    return 'unknown'
+  }
+}
+
 async function bookAppointment(
   supabase: Awaited<ReturnType<typeof createServiceClient>>,
   entrepreneurId: string,
@@ -473,6 +495,11 @@ async function bookAppointment(
   call: { id: string }
 ) {
   const { client_name, client_phone, scheduled_at, problem_description, duration_minutes = 60, service_type_id } = params
+
+  // Détecter type de ligne : mobile → SMS, filaire → appel
+  const lineType = await detectLineType(client_phone)
+  const preferredChannel: 'sms' | 'call' = lineType === 'mobile' ? 'sms' : 'call'
+  console.log(`[vapi/webhook] bookAppointment: lineType=${lineType} → channel=${preferredChannel}`)
 
   // Trouver ou créer le client
   const nameParts = client_name.trim().split(' ')
@@ -490,6 +517,12 @@ async function bookAppointment(
 
   if (existingClient) {
     clientId = existingClient.id
+    // Mettre à jour le canal préféré si détecté avec certitude
+    if (lineType !== 'unknown') {
+      await supabase.from('clients')
+        .update({ preferred_channel: preferredChannel })
+        .eq('id', clientId)
+    }
   } else {
     const { data: newClient, error } = await supabase
       .from('clients')
@@ -498,7 +531,7 @@ async function bookAppointment(
         first_name: firstName,
         last_name: lastName,
         phone: client_phone,
-        preferred_channel: 'sms',
+        preferred_channel: preferredChannel,
         preferred_language: 'fr',
       })
       .select('id')
@@ -531,21 +564,30 @@ async function bookAppointment(
     return { success: false, message: 'Erreur lors de la création du rendez-vous.' }
   }
 
-  // Planifier un rappel 24h avant
+  // Planifier le rappel 24h avant — seulement si l'heure du rappel est encore dans le futur
+  // (pas de rappel si RDV pris aujourd'hui ou la veille)
+  const now = new Date()
   const reminderAt = new Date(new Date(scheduled_at).getTime() - 24 * 60 * 60 * 1000)
-  await supabase.from('scheduled_notifications').insert({
-    entrepreneur_id: entrepreneurId,
-    client_id: clientId,
-    appointment_id: appointment.id,
-    notification_type: 'reminder',
-    scheduled_at: reminderAt.toISOString(),
-    channel: 'sms',
-    payload: { appointment_id: appointment.id },
-  })
+  let reminderScheduled = false
+
+  if (reminderAt > now) {
+    await supabase.from('scheduled_notifications').insert({
+      entrepreneur_id: entrepreneurId,
+      client_id: clientId,
+      appointment_id: appointment.id,
+      notification_type: 'reminder',
+      scheduled_at: reminderAt.toISOString(),
+      channel: preferredChannel,   // SMS si mobile, appel si filaire
+      payload: { appointment_id: appointment.id },
+    })
+    reminderScheduled = true
+  }
 
   return {
     success: true,
     appointment_id: appointment.id,
+    preferred_channel: preferredChannel,
+    reminder_scheduled: reminderScheduled,
     message: `Rendez-vous confirmé pour le ${new Date(scheduled_at).toLocaleString('fr-CA')}.`,
   }
 }
