@@ -63,7 +63,7 @@ export default async function DashboardPage() {
     supabase
       .from('appointments')
       .select('*', { count: 'exact', head: true })
-      .eq('created_via', 'vapi'),
+      .eq('created_via', 'ai_call'),
     supabase
       .from('appointments')
       .select('*', { count: 'exact', head: true })
