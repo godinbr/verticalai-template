@@ -525,7 +525,9 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
                         <div className="text-base font-bold text-blue-400">
                           {format(d, 'HH:mm')}
                         </div>
-                        <div className="text-xs text-gray-400 capitalize">{dayLabel}</div>
+                        <div className="text-xs text-gray-400 capitalize" suppressHydrationWarning>
+                          {dayLabel}
+                        </div>
                       </div>
                     </div>
                   </div>
