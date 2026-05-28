@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Plus, Trash2, Clock, DollarSign } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { ServiceType, ChecklistTemplate } from '@/types/database'
+import CsvImport from './csv-import'
 
 interface Props {
   initialServices: ServiceType[]
@@ -166,13 +167,17 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
         </div>
       )}
 
-      <button
-        onClick={startNew}
-        className="flex items-center gap-2 text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg mb-5 transition-colors"
-      >
-        <Plus className="w-4 h-4" />
-        Ajouter un service
-      </button>
+      <div className="flex items-center gap-3 mb-5">
+        <button
+          onClick={startNew}
+          className="flex items-center gap-2 text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          Ajouter un service
+        </button>
+      </div>
+
+      <CsvImport onImported={() => window.location.reload()} />
 
       {/* Formulaire */}
       {showForm && editing && (
