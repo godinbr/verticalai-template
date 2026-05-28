@@ -56,6 +56,7 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
     initialServices[0]?.id ?? null
   )
   const [applyingChecklist, setApplyingChecklist] = useState(false)
+  const [applyChecklistError, setApplyChecklistError] = useState<string | null>(null)
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
   const [noteText, setNoteText] = useState('')
   const [saving, setSaving] = useState(false)
@@ -153,17 +154,23 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
 
   async function applyChecklist(serviceId: string) {
     setApplyingChecklist(true)
-    const res = await fetch(`/api/services/${serviceId}/apply-checklist`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    })
-    setApplyingChecklist(false)
-    if (res.ok) {
-      window.location.reload()
-    } else {
+    setApplyChecklistError(null)
+    try {
+      const res = await fetch(`/api/services/${serviceId}/apply-checklist`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      })
       const json = await res.json().catch(() => ({}))
-      alert(json.error ?? 'Erreur lors de l\'application de la checklist')
+      if (res.ok) {
+        window.location.reload()
+      } else {
+        setApplyChecklistError(json.error ?? `Erreur ${res.status}`)
+      }
+    } catch (e) {
+      setApplyChecklistError(String(e))
+    } finally {
+      setApplyingChecklist(false)
     }
   }
 
@@ -343,8 +350,8 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
               {/* Checklist */}
               <div className="px-8 py-6">
                 {activeService.service_checklist_items.length === 0 ? (
-                  <div className="text-center text-gray-500 py-12">
-                    <p className="mb-4">Aucune checklist assignée à ce service</p>
+                  <div className="text-center text-gray-500 py-12 space-y-3">
+                    <p>Aucune checklist assignée à ce service</p>
                     <button
                       onClick={() => applyChecklist(activeService.id)}
                       disabled={applyingChecklist}
@@ -352,6 +359,9 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
                     >
                       {applyingChecklist ? 'Application...' : 'Appliquer les checklists du service'}
                     </button>
+                    {applyChecklistError && (
+                      <p className="text-red-400 text-sm px-4">{applyChecklistError}</p>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-3">
