@@ -18,13 +18,27 @@ export async function DELETE(
   }
 
   const serviceClient = await createServiceClient()
+
+  // Tenter une vraie suppression d'abord
   const { error } = await serviceClient
     .from('service_types')
     .delete()
     .eq('id', id)
     .eq('entrepreneur_id', currentUser.entrepreneur_id)
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  // Si contrainte FK (rendez-vous liés), désactiver plutôt que supprimer
+  if (error) {
+    if (error.code === '23503') {
+      const { error: deactivateErr } = await serviceClient
+        .from('service_types')
+        .update({ is_active: false })
+        .eq('id', id)
+        .eq('entrepreneur_id', currentUser.entrepreneur_id)
+      if (deactivateErr) return NextResponse.json({ error: deactivateErr.message }, { status: 500 })
+      return NextResponse.json({ ok: true, deactivated: true })
+    }
+    return NextResponse.json({ error: error.message }, { status: 500 })
+  }
 
   return NextResponse.json({ ok: true })
 }

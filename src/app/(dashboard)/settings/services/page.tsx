@@ -7,7 +7,7 @@ export default async function ServiceTypesPage() {
 
   const [{ data: entrepreneur }, { data: services }, { data: templates }] = await Promise.all([
     supabase.from('entrepreneurs').select('id').single(),
-    supabase.from('service_types').select('*').order('sort_order'),
+    supabase.from('service_types').select('*').eq('is_active', true).order('sort_order'),
     supabase.from('checklist_templates').select('*').eq('is_active', true),
   ])
 
