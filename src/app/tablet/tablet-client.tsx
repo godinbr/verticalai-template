@@ -151,12 +151,12 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
     setSaving(false)
   }
 
-  async function applyChecklist(serviceId: string, templateId: string) {
+  async function applyChecklist(serviceId: string) {
     setApplyingChecklist(true)
     const res = await fetch(`/api/services/${serviceId}/apply-checklist`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ template_id: templateId }),
+      body: JSON.stringify({}),
     })
     setApplyingChecklist(false)
     if (res.ok) {
@@ -345,23 +345,13 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
                 {activeService.service_checklist_items.length === 0 ? (
                   <div className="text-center text-gray-500 py-12">
                     <p className="mb-4">Aucune checklist assignée à ce service</p>
-                    {checklistTemplates.length > 0 && (
-                      <div className="flex flex-col items-center gap-2">
-                        <p className="text-sm text-gray-400 mb-1">Assigner une checklist :</p>
-                        <div className="flex flex-wrap gap-2 justify-center">
-                          {checklistTemplates.map((t) => (
-                            <button
-                              key={t.id}
-                              onClick={() => applyChecklist(activeService.id, t.id)}
-                              disabled={applyingChecklist}
-                              className="text-sm bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg transition-colors"
-                            >
-                              {applyingChecklist ? 'Application...' : t.name}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                    <button
+                      onClick={() => applyChecklist(activeService.id)}
+                      disabled={applyingChecklist}
+                      className="text-sm bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-lg transition-colors"
+                    >
+                      {applyingChecklist ? 'Application...' : 'Appliquer les checklists du service'}
+                    </button>
                   </div>
                 ) : (
                   <div className="space-y-3">
