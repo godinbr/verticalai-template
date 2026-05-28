@@ -40,34 +40,42 @@ export async function POST(
   if (body.template_id) {
     serviceTypeRefs = [{ name_fr: '', checklist_template_id: body.template_id }]
   } else if (service.appointment_id) {
+    // Récupérer l'appointment avec son service_type_id legacy
+    const { data: appt } = await db
+      .from('appointments')
+      .select('service_type_id, service_types(name_fr, checklist_template_id)')
+      .eq('id', service.appointment_id)
+      .single()
+
+    // Récupérer les service types de la junction table
     const { data: linked } = await db
       .from('appointment_service_types')
-      .select('sort_order, service_types(name_fr, checklist_template_id)')
+      .select('service_type_id, sort_order, service_types(name_fr, checklist_template_id)')
       .eq('appointment_id', service.appointment_id)
       .order('sort_order')
 
-    if (linked?.length) {
-      serviceTypeRefs = linked.map((row) => ({
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        name_fr: (row.service_types as any)?.name_fr ?? '',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        checklist_template_id: (row.service_types as any)?.checklist_template_id ?? null,
-      }))
-    } else {
-      const { data: appt } = await db
-        .from('appointments')
-        .select('service_type_id, service_types(name_fr, checklist_template_id)')
-        .eq('id', service.appointment_id)
-        .single()
-      if (appt?.service_type_id) {
-        serviceTypeRefs = [{
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          name_fr: (appt.service_types as any)?.name_fr ?? '',
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          checklist_template_id: (appt.service_types as any)?.checklist_template_id ?? null,
-        }]
+    // Combiner les deux sources sans doublons
+    const seenIds = new Set<string>()
+    const combined: ServiceTypeRef[] = []
+
+    // D'abord les entrées de la junction table (ordre voulu)
+    for (const row of linked ?? []) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const st = row.service_types as any
+      if (st && !seenIds.has(row.service_type_id)) {
+        seenIds.add(row.service_type_id)
+        combined.push({ name_fr: st.name_fr ?? '', checklist_template_id: st.checklist_template_id ?? null })
       }
     }
+
+    // Ensuite le service_type_id legacy s'il n'est pas déjà inclus
+    if (appt?.service_type_id && !seenIds.has(appt.service_type_id)) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const st = appt.service_types as any
+      combined.push({ name_fr: st?.name_fr ?? '', checklist_template_id: st?.checklist_template_id ?? null })
+    }
+
+    serviceTypeRefs = combined
   }
 
   const refsWithTemplate = serviceTypeRefs.filter((r) => r.checklist_template_id)
