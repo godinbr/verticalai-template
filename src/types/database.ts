@@ -286,6 +286,34 @@ export interface Survey {
   created_at: string
 }
 
+export interface InvoiceLineItem {
+  label: string
+  qty: number
+  unit_price: number
+  total: number
+}
+
+export interface Invoice {
+  id: string
+  entrepreneur_id: string
+  client_id: string
+  service_id: string | null
+  appointment_id: string | null
+  invoice_number: string
+  status: 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled'
+  issued_at: string
+  due_at: string | null
+  paid_at: string | null
+  line_items: InvoiceLineItem[]
+  subtotal: number
+  tax_rate: number
+  tax_amount: number
+  total: number
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface ServiceProgress {
   service_id: string
   entrepreneur_id: string

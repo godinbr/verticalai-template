@@ -24,6 +24,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     { href: '/settings/checklists', label: t.settings.nav.checklists },
     { href: '/settings/team', label: t.settings.nav.team },
     { href: '/settings/integrations', label: t.settings.nav.integrations },
+    { href: '/settings/subscription', label: t.settings.nav.subscription },
   ]
 
   return (

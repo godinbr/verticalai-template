@@ -52,8 +52,8 @@ export async function POST(request: NextRequest) {
     mode: 'subscription',
     payment_method_types: ['card'],
     line_items: [{ price: priceId, quantity: 1 }],
-    success_url: `${baseUrl}/billing?success=1&plan=${planKey}`,
-    cancel_url: `${baseUrl}/billing?cancelled=1`,
+    success_url: `${baseUrl}/settings/subscription?success=1&plan=${planKey}`,
+    cancel_url: `${baseUrl}/settings/subscription?cancelled=1`,
     metadata: {
       entrepreneur_id: entrepreneur.id,
       plan_key: planKey,

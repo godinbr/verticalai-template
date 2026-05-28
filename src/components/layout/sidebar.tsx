@@ -75,6 +75,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: Settings,
     roles: ['owner'],
   },
+  // Note : l'abonnement ServAI est dans /settings/subscription
 ]
 
 interface Props {

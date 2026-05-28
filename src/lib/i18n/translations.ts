@@ -25,6 +25,7 @@ const translations = {
         checklists: 'Checklists',
         team: 'Équipe',
         integrations: 'Intégrations',
+        subscription: 'Abonnement',
       },
       fields: {
         businessName: "Nom de l'entreprise",
@@ -83,6 +84,7 @@ const translations = {
         checklists: 'Checklists',
         team: 'Team',
         integrations: 'Integrations',
+        subscription: 'Subscription',
       },
       fields: {
         businessName: 'Business name',
