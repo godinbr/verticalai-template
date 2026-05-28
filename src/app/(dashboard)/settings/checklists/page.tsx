@@ -12,6 +12,7 @@ interface TemplateWithItems extends ChecklistTemplate {
 export default function ChecklistsPage() {
   const [templates, setTemplates] = useState<TemplateWithItems[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [entrepreneurId, setEntrepreneurId] = useState<string | null>(null)
   const [newTemplateName, setNewTemplateName] = useState('')
   const [newItemLabel, setNewItemLabel] = useState('')
   const [showNewTemplate, setShowNewTemplate] = useState(false)
@@ -19,6 +20,13 @@ export default function ChecklistsPage() {
 
   useEffect(() => {
     const supabase = createClient()
+    supabase
+      .from('entrepreneurs')
+      .select('id')
+      .single()
+      .then(({ data: ent }) => {
+        if (ent) setEntrepreneurId(ent.id)
+      })
     supabase
       .from('checklist_templates')
       .select('*, checklist_template_items(*)')
@@ -39,14 +47,15 @@ export default function ChecklistsPage() {
   const activeTemplate = templates.find((t) => t.id === activeId)
 
   async function createTemplate() {
-    if (!newTemplateName.trim()) return
+    if (!newTemplateName.trim() || !entrepreneurId) return
     setSaving(true)
     const supabase = createClient()
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('checklist_templates')
-      .insert({ name: newTemplateName.trim(), sort_order: templates.length })
+      .insert({ entrepreneur_id: entrepreneurId, name: newTemplateName.trim(), sort_order: templates.length })
       .select('*, checklist_template_items(*)')
       .single()
+    if (error) console.error('[checklists] createTemplate error:', error)
 
     if (data) {
       const t = { ...data, checklist_template_items: [] } as TemplateWithItems
