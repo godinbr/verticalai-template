@@ -44,16 +44,18 @@ interface Props {
   upcomingAppointments: UpcomingAppointment[]
   currentUserId: string
   userRole: UserRole
+  checklistTemplates: { id: string; name: string }[]
 }
 
 type TabId = 'services' | 'agenda'
 
-export default function TabletClient({ services: initialServices, upcomingAppointments, currentUserId, userRole }: Props) {
+export default function TabletClient({ services: initialServices, upcomingAppointments, currentUserId, userRole, checklistTemplates }: Props) {
   const [services, setServices] = useState(initialServices)
   const [activeTab, setActiveTab] = useState<TabId>(initialServices.length > 0 ? 'services' : 'agenda')
   const [activeServiceId, setActiveServiceId] = useState<string | null>(
     initialServices[0]?.id ?? null
   )
+  const [applyingChecklist, setApplyingChecklist] = useState(false)
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
   const [noteText, setNoteText] = useState('')
   const [saving, setSaving] = useState(false)
@@ -147,6 +149,30 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
       prev.map((s) => s.id !== serviceId ? s : { ...s, status: 'awaiting_approval', progress_percent: 100 })
     )
     setSaving(false)
+  }
+
+  async function applyChecklist(serviceId: string, templateId: string) {
+    setApplyingChecklist(true)
+    const res = await fetch(`/api/services/${serviceId}/apply-checklist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ template_id: templateId }),
+    })
+    if (res.ok) {
+      const { data: updated } = await (async () => {
+        const { createClient } = await import('@/lib/supabase/client')
+        const supabase = createClient()
+        return supabase
+          .from('service_checklist_items')
+          .select('id, label, section_label, is_checked, mechanic_note, sort_order')
+          .eq('service_id', serviceId)
+          .order('sort_order')
+      })()
+      setServices((prev) =>
+        prev.map((s) => s.id !== serviceId ? s : { ...s, service_checklist_items: updated ?? [] })
+      )
+    }
+    setApplyingChecklist(false)
   }
 
   async function markWorkStarted(serviceId: string) {
@@ -326,8 +352,24 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
               <div className="px-8 py-6">
                 {activeService.service_checklist_items.length === 0 ? (
                   <div className="text-center text-gray-500 py-12">
-                    <p>Aucun item dans la checklist</p>
-                    <p className="text-sm mt-1">L'entrepreneur peut configurer des checklists dans les paramètres</p>
+                    <p className="mb-4">Aucune checklist assignée à ce service</p>
+                    {checklistTemplates.length > 0 && (
+                      <div className="flex flex-col items-center gap-2">
+                        <p className="text-sm text-gray-400 mb-1">Assigner une checklist :</p>
+                        <div className="flex flex-wrap gap-2 justify-center">
+                          {checklistTemplates.map((t) => (
+                            <button
+                              key={t.id}
+                              onClick={() => applyChecklist(activeService.id, t.id)}
+                              disabled={applyingChecklist}
+                              className="text-sm bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg transition-colors"
+                            >
+                              {applyingChecklist ? 'Application...' : t.name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-3">

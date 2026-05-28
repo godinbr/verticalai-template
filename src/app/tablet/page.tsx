@@ -58,9 +58,11 @@ export default async function TabletPage() {
   const [
     { data: services },
     { data: upcomingAppts },
+    { data: checklistTemplates },
   ] = await Promise.all([
     isMechanic ? servicesQuery.eq('assigned_user_id', currentUser.id) : servicesQuery,
     isMechanic ? apptQuery.eq('assigned_user_id', currentUser.id) : apptQuery,
+    supabase.from('checklist_templates').select('id, name').eq('is_active', true).order('name'),
   ])
 
   return (
@@ -71,6 +73,7 @@ export default async function TabletPage() {
       upcomingAppointments={(upcomingAppts ?? []) as any}
       currentUserId={currentUser.id}
       userRole={currentUser.role}
+      checklistTemplates={(checklistTemplates ?? []) as { id: string; name: string }[]}
     />
   )
 }
