@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
+import ServiceSelect from './service-select'
 
 interface ClientOption {
   id: string
@@ -14,6 +15,7 @@ interface ClientOption {
 
 interface ServiceTypeOption {
   id: string
+  code: string | null
   name_fr: string
   estimated_duration: number
 }
@@ -60,17 +62,13 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes,
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
   }
 
-  function toggleService(id: string) {
-    setSelectedServiceIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-      // Recalculer la durée cumulée
-      const total = next.reduce((sum, sid) => {
-        const st = serviceTypes.find((s) => s.id === sid)
-        return sum + (st?.estimated_duration ?? 0)
-      }, 0)
-      setForm((f) => ({ ...f, duration_minutes: total > 0 ? total : 60 }))
-      return next
-    })
+  function handleServiceChange(ids: string[]) {
+    setSelectedServiceIds(ids)
+    const total = ids.reduce((sum, sid) => {
+      const st = serviceTypes.find((s) => s.id === sid)
+      return sum + (st?.estimated_duration ?? 0)
+    }, 0)
+    setForm((f) => ({ ...f, duration_minutes: total > 0 ? total : 60 }))
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -202,37 +200,17 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes,
         />
       </div>
 
-      {/* Types de services — multi-sélection */}
+      {/* Types de services — combobox avec recherche */}
       <div>
-        <label className={labelClass}>
-          Services demandés
-          <span className="text-gray-400 font-normal ml-1">(sélectionner un ou plusieurs)</span>
-        </label>
+        <label className={labelClass}>Services demandés</label>
         {serviceTypes.length === 0 ? (
           <p className="text-sm text-gray-400 italic">Aucun type de service configuré.</p>
         ) : (
-          <div className="border border-gray-300 rounded-lg divide-y overflow-hidden">
-            {serviceTypes.map((s) => {
-              const checked = selectedServiceIds.includes(s.id)
-              return (
-                <label
-                  key={s.id}
-                  className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors ${
-                    checked ? 'bg-blue-50' : 'hover:bg-gray-50'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleService(s.id)}
-                    className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <span className="flex-1 text-sm text-gray-800">{s.name_fr}</span>
-                  <span className="text-xs text-gray-400">{s.estimated_duration} min</span>
-                </label>
-              )
-            })}
-          </div>
+          <ServiceSelect
+            services={serviceTypes}
+            selected={selectedServiceIds}
+            onChange={handleServiceChange}
+          />
         )}
       </div>
 

@@ -17,7 +17,7 @@ export default async function NewAppointmentPage() {
       .order('last_name', { ascending: true }),
     supabase
       .from('service_types')
-      .select('id, name_fr, estimated_duration')
+      .select('id, code, name_fr, estimated_duration')
       .eq('is_active', true)
       .order('sort_order', { ascending: true }),
     supabase

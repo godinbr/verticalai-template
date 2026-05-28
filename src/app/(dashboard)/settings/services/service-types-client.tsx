@@ -13,6 +13,7 @@ interface Props {
 
 interface EditingService {
   id?: string
+  code: string
   name_fr: string
   name_en: string
   name_es: string
@@ -34,6 +35,7 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
   const [error, setError] = useState<string | null>(null)
 
   const EMPTY: EditingService = {
+    code: '',
     name_fr: '',
     name_en: '',
     name_es: '',
@@ -55,6 +57,7 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
   function startEdit(s: ServiceType) {
     setEditing({
       id: s.id,
+      code: s.code ?? '',
       name_fr: s.name_fr,
       name_en: s.name_en ?? '',
       name_es: s.name_es ?? '',
@@ -81,6 +84,7 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
       const { data, error: err } = await supabase
         .from('service_types')
         .update({
+          code: editing.code.trim().toUpperCase() || null,
           name_fr: editing.name_fr,
           name_en: editing.name_en || null,
           name_es: editing.name_es || null,
@@ -108,6 +112,7 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
         .from('service_types')
         .insert({
           entrepreneur_id: entrepreneurId,
+          code: editing.code.trim().toUpperCase() || null,
           name_fr: editing.name_fr,
           name_en: editing.name_en || null,
           name_es: editing.name_es || null,
@@ -165,11 +170,25 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
         <div className="bg-blue-50 border-2 border-blue-200 rounded-xl p-5 mb-5 space-y-4">
           <h3 className="font-medium text-gray-900">{editing.id ? 'Modifier le service' : 'Nouveau service'}</h3>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="col-span-2">
+          <div className="grid grid-cols-4 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Code</label>
+              <input
+                value={editing.code}
+                onChange={(e) => setEditing({ ...editing, code: e.target.value.toUpperCase() })}
+                className={`${inputClass} font-mono uppercase`}
+                placeholder="HO"
+                maxLength={10}
+              />
+              <p className="text-xs text-gray-400 mt-0.5">Court, unique</p>
+            </div>
+            <div className="col-span-3">
               <label className="block text-xs font-medium text-gray-600 mb-1">Nom (Français) *</label>
               <input value={editing.name_fr} onChange={(e) => setEditing({ ...editing, name_fr: e.target.value })} className={inputClass} placeholder="Ex: Vidange d'huile" />
             </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Nom (English)</label>
               <input value={editing.name_en} onChange={(e) => setEditing({ ...editing, name_en: e.target.value })} className={inputClass} placeholder="Ex: Oil change" />
@@ -255,7 +274,14 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
             return (
               <div key={service.id} className={`flex items-center gap-4 px-5 py-4 ${!service.is_active ? 'opacity-60' : ''}`}>
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium text-sm text-gray-900">{service.name_fr}</div>
+                  <div className="flex items-center gap-2">
+                    {service.code && (
+                      <span className="font-mono text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded border">
+                        {service.code}
+                      </span>
+                    )}
+                    <span className="font-medium text-sm text-gray-900">{service.name_fr}</span>
+                  </div>
                   <div className="flex items-center gap-3 mt-1 text-xs text-gray-500 flex-wrap">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />{service.estimated_duration} min

@@ -122,6 +122,7 @@ export interface Client {
 export interface ServiceType {
   id: string
   entrepreneur_id: string
+  code: string | null
   name_fr: string
   name_en: string | null
   name_es: string | null
