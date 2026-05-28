@@ -88,16 +88,20 @@ export default function ApprovalPanel({ service, client, isOwner }: Props) {
           .maybeSingle()
 
         if (!existingInvoice) {
-          const amount = parseFloat(quoteAmount || '0')
-          const subtotal = amount
-
-          // Déduire le nom du service depuis le RDV lié
+          // Déduire le nom du service et le prix depuis le RDV lié
           const appt = service.appointments as Record<string, unknown> | null
-          const serviceType = appt?.service_types as { name_fr?: string } | null
+          const serviceType = appt?.service_types as { name_fr?: string; default_price?: number } | null
           const serviceName =
             serviceType?.name_fr ??
             (appt?.problem_description as string | null) ??
             'Service'
+
+          // Priorité : 1) prix du catalogue, 2) devis saisi, 3) 0
+          const catalogPrice = serviceType?.default_price ?? null
+          const amount = catalogPrice != null
+            ? Number(catalogPrice)
+            : parseFloat(quoteAmount || '0')
+          const subtotal = amount
 
           const TAX_RATE = 0.14975
           const taxAmount = Math.round(subtotal * TAX_RATE * 100) / 100

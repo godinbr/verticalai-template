@@ -19,6 +19,7 @@ interface EditingService {
   name_es: string
   description_fr: string
   estimated_duration: number
+  default_price: string          // chaîne pour le champ <input> (vide = null)
   requires_quote: boolean
   requires_approval: boolean
   checklist_template_id: string | null
@@ -41,6 +42,7 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
     name_es: '',
     description_fr: '',
     estimated_duration: 60,
+    default_price: '',
     requires_quote: false,
     requires_approval: false,
     checklist_template_id: null,
@@ -63,6 +65,7 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
       name_es: s.name_es ?? '',
       description_fr: s.description_fr ?? '',
       estimated_duration: s.estimated_duration,
+      default_price: s.default_price != null ? String(s.default_price) : '',
       requires_quote: s.requires_quote,
       requires_approval: s.requires_approval,
       checklist_template_id: s.checklist_template_id,
@@ -90,6 +93,7 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
           name_es: editing.name_es || null,
           description_fr: editing.description_fr || null,
           estimated_duration: editing.estimated_duration,
+          default_price: editing.default_price ? parseFloat(editing.default_price) : null,
           requires_quote: editing.requires_quote,
           requires_approval: editing.requires_approval,
           checklist_template_id: editing.checklist_template_id || null,
@@ -118,6 +122,7 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
           name_es: editing.name_es || null,
           description_fr: editing.description_fr || null,
           estimated_duration: editing.estimated_duration,
+          default_price: editing.default_price ? parseFloat(editing.default_price) : null,
           requires_quote: editing.requires_quote,
           requires_approval: editing.requires_approval,
           checklist_template_id: editing.checklist_template_id || null,
@@ -199,7 +204,7 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">
                 <Clock className="inline w-3.5 h-3.5 mr-1" />Durée estimée (minutes)
@@ -212,6 +217,24 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
                 onChange={(e) => setEditing({ ...editing, estimated_duration: parseInt(e.target.value) })}
                 className={inputClass}
               />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">
+                <DollarSign className="inline w-3.5 h-3.5 mr-1" />Prix de base ($)
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={editing.default_price}
+                  onChange={(e) => setEditing({ ...editing, default_price: e.target.value })}
+                  className={`${inputClass} pr-8`}
+                  placeholder="Ex: 89.99"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">$</span>
+              </div>
+              <p className="text-xs text-gray-400 mt-0.5">Auto-rempli dans la facture</p>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Checklist associée</label>
@@ -286,6 +309,11 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
                     <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />{service.estimated_duration} min
                     </span>
+                    {service.default_price != null && (
+                      <span className="flex items-center gap-1 bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-medium">
+                        <DollarSign className="w-3 h-3" />{Number(service.default_price).toFixed(2)} $
+                      </span>
+                    )}
                     {service.requires_quote && (
                       <span className="flex items-center gap-1">
                         <DollarSign className="w-3 h-3" />Devis requis

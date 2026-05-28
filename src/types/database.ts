@@ -128,6 +128,7 @@ export interface ServiceType {
   name_es: string | null
   description_fr: string | null
   estimated_duration: number
+  default_price: number | null
   requires_quote: boolean
   requires_approval: boolean
   checklist_template_id: string | null

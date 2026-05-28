@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, CheckCircle2, Circle, User, Clock } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Circle, User, Clock, Car } from 'lucide-react'
 import Link from 'next/link'
 import { format } from 'date-fns'
 import { fr } from 'date-fns/locale'
@@ -16,7 +16,9 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
       *,
       appointments(
         scheduled_at, problem_description, duration_minutes, created_via,
-        service_types(name_fr),
+        vehicle_make, vehicle_model, vehicle_version, vehicle_year,
+        vehicle_license_plate, vehicle_vin,
+        service_types(name_fr, default_price),
         clients(first_name, last_name, phone, email, preferred_channel, preferred_language)
       ),
       service_checklist_items(*),
@@ -87,6 +89,54 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
               />
             </div>
           </div>
+
+          {/* Véhicule */}
+          {(appt?.vehicle_make || appt?.vehicle_license_plate) && (
+            <div className="bg-white rounded-xl border p-5">
+              <h2 className="font-semibold text-gray-900 flex items-center gap-2 mb-3">
+                <Car className="w-4 h-4 text-gray-400" />
+                Véhicule
+              </h2>
+              {(() => {
+                const vMake = appt.vehicle_make as string | null
+                const vModel = appt.vehicle_model as string | null
+                const vVersion = appt.vehicle_version as string | null
+                const vYear = appt.vehicle_year as number | null
+                const vPlate = appt.vehicle_license_plate as string | null
+                const vVin = appt.vehicle_vin as string | null
+                return (
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                    {(vMake || vModel) && (
+                      <div>
+                        <span className="text-gray-500 text-xs">Marque / Modèle</span>
+                        <p className="font-medium text-gray-900">
+                          {[vMake, vModel, vVersion].filter(Boolean).join(' ')}
+                        </p>
+                      </div>
+                    )}
+                    {vYear && (
+                      <div>
+                        <span className="text-gray-500 text-xs">Année</span>
+                        <p className="font-medium text-gray-900">{vYear}</p>
+                      </div>
+                    )}
+                    {vPlate && (
+                      <div>
+                        <span className="text-gray-500 text-xs">Plaque</span>
+                        <p className="font-medium font-mono text-gray-900 uppercase">{vPlate}</p>
+                      </div>
+                    )}
+                    {vVin && (
+                      <div className="col-span-2">
+                        <span className="text-gray-500 text-xs">VIN</span>
+                        <p className="font-medium font-mono text-gray-900 text-xs tracking-wider">{vVin}</p>
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
+            </div>
+          )}
 
           {/* Checklist */}
           {items.length > 0 && (

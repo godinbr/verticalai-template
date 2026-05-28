@@ -536,10 +536,21 @@ async function bookAppointment(
     problem_description?: string
     duration_minutes?: number
     service_type_id?: string
+    vehicle_make?: string
+    vehicle_model?: string
+    vehicle_version?: string
+    vehicle_year?: number
+    vehicle_license_plate?: string
+    vehicle_vin?: string
   },
   call: { id: string }
 ) {
-  const { client_name, client_phone, scheduled_at, problem_description, duration_minutes = 60, service_type_id } = params
+  const {
+    client_name, client_phone, scheduled_at, problem_description,
+    duration_minutes = 60, service_type_id,
+    vehicle_make, vehicle_model, vehicle_version,
+    vehicle_year, vehicle_license_plate, vehicle_vin,
+  } = params
 
   // Détecter type de ligne : mobile → SMS, filaire → appel
   const lineType = await detectLineType(client_phone)
@@ -601,6 +612,12 @@ async function bookAppointment(
       created_via: 'ai_call',
       vapi_call_id: call.id,
       status: 'scheduled',
+      vehicle_make: vehicle_make ?? null,
+      vehicle_model: vehicle_model ?? null,
+      vehicle_version: vehicle_version ?? null,
+      vehicle_year: vehicle_year ?? null,
+      vehicle_license_plate: vehicle_license_plate ?? null,
+      vehicle_vin: vehicle_vin ?? null,
     })
     .select('id')
     .single()
