@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 
 export async function POST(
   req: NextRequest,
@@ -8,6 +8,7 @@ export async function POST(
   const { id: serviceId } = await params
   const body = await req.json() as { template_id?: string }
 
+  // Auth : vérifier l'utilisateur connecté
   const supabase = await createClient()
   const { data: currentUser } = await supabase
     .from('entrepreneur_users')
@@ -16,8 +17,11 @@ export async function POST(
 
   if (!currentUser) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
 
-  // Vérifier que le service appartient à cet entrepreneur et récupérer l'appointment
-  const { data: service } = await supabase
+  // Utiliser le service client (bypass RLS) pour toutes les opérations DB
+  const db = await createServiceClient()
+
+  // Vérifier que le service appartient à cet entrepreneur
+  const { data: service } = await db
     .from('services')
     .select('id, appointment_id')
     .eq('id', serviceId)
@@ -27,18 +31,16 @@ export async function POST(
   if (!service) return NextResponse.json({ error: 'Service introuvable' }, { status: 404 })
 
   // Supprimer les items existants
-  await supabase.from('service_checklist_items').delete().eq('service_id', serviceId)
+  await db.from('service_checklist_items').delete().eq('service_id', serviceId)
 
   // Construire la liste des templates à appliquer
   type ServiceTypeRef = { name_fr: string; checklist_template_id: string | null }
   let serviceTypeRefs: ServiceTypeRef[] = []
 
   if (body.template_id) {
-    // Mode manuel : un seul template spécifié
     serviceTypeRefs = [{ name_fr: '', checklist_template_id: body.template_id }]
   } else if (service.appointment_id) {
-    // Mode auto : tous les types de services du RDV
-    const { data: linked } = await supabase
+    const { data: linked } = await db
       .from('appointment_service_types')
       .select('sort_order, service_types(name_fr, checklist_template_id)')
       .eq('appointment_id', service.appointment_id)
@@ -52,8 +54,7 @@ export async function POST(
         checklist_template_id: (row.service_types as any)?.checklist_template_id ?? null,
       }))
     } else {
-      // Fallback : service_type_id direct sur l'appointment
-      const { data: appt } = await supabase
+      const { data: appt } = await db
         .from('appointments')
         .select('service_type_id, service_types(name_fr, checklist_template_id)')
         .eq('id', service.appointment_id)
@@ -71,23 +72,22 @@ export async function POST(
 
   const refsWithTemplate = serviceTypeRefs.filter((r) => r.checklist_template_id)
   if (!refsWithTemplate.length) {
-    return NextResponse.json({ error: 'Aucun template de checklist lié aux types de services de ce RDV' }, { status: 400 })
+    return NextResponse.json({ error: 'Aucun template lié — assigne un type de service à ce RDV dans les paramètres' }, { status: 400 })
   }
 
-  // Copier les items de chaque template avec section_label
   let globalSortOrder = 0
   let totalInserted = 0
   const multiSection = refsWithTemplate.length > 1
 
   for (const ref of refsWithTemplate) {
-    const { data: templateItems } = await supabase
+    const { data: templateItems } = await db
       .from('checklist_template_items')
       .select('id, label, sort_order')
       .eq('template_id', ref.checklist_template_id!)
       .order('sort_order')
 
     if (templateItems?.length) {
-      await supabase.from('service_checklist_items').insert(
+      const { error: insertError } = await db.from('service_checklist_items').insert(
         templateItems.map((item) => ({
           service_id: serviceId,
           template_item_id: item.id,
@@ -96,7 +96,10 @@ export async function POST(
           sort_order: globalSortOrder++,
         }))
       )
-      globalSortOrder++ // espace entre sections
+      if (insertError) {
+        return NextResponse.json({ error: insertError.message }, { status: 500 })
+      }
+      globalSortOrder++
       totalInserted += templateItems.length
     }
   }
