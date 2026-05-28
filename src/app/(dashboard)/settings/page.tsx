@@ -1,14 +1,18 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { useLocale } from '@/lib/i18n/locale-context'
+import { ImageIcon, Upload, X } from 'lucide-react'
+import Image from 'next/image'
 import type { Entrepreneur } from '@/types/database'
 
 export default function SettingsGeneralPage() {
   const router = useRouter()
   const { t } = useLocale()
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
   const [entrepreneur, setEntrepreneur] = useState<Entrepreneur | null>(null)
   const [form, setForm] = useState({
     business_name: '',
@@ -25,11 +29,17 @@ export default function SettingsGeneralPage() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
+  // Logo
+  const [logoUrl, setLogoUrl] = useState<string | null>(null)
+  const [uploadingLogo, setUploadingLogo] = useState(false)
+  const [logoError, setLogoError] = useState<string | null>(null)
+
   useEffect(() => {
     const supabase = createClient()
     supabase.from('entrepreneurs').select('*').single().then(({ data }) => {
       if (data) {
         setEntrepreneur(data as Entrepreneur)
+        setLogoUrl(data.logo_url ?? null)
         setForm({
           business_name: data.business_name ?? '',
           phone: data.phone ?? '',
@@ -50,23 +60,73 @@ export default function SettingsGeneralPage() {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
   }
 
-  // Auto-formate le numéro en E.164 (+15149954736) quand l'utilisateur quitte le champ
   function handlePhoneBlur(e: React.FocusEvent<HTMLInputElement>) {
-    const raw = e.target.value.replace(/[\s\-().]/g, '') // enlever espaces, tirets, parenthèses
+    const raw = e.target.value.replace(/[\s\-().]/g, '')
     if (!raw) return
     let formatted = raw
     if (!raw.startsWith('+')) {
-      if (raw.length === 10) {
-        formatted = `+1${raw}` // 5149954736 → +15149954736
-      } else if (raw.length === 11 && raw.startsWith('1')) {
-        formatted = `+${raw}` // 15149954736 → +15149954736
-      }
+      if (raw.length === 10) formatted = `+1${raw}`
+      else if (raw.length === 11 && raw.startsWith('1')) formatted = `+${raw}`
     }
     setForm((prev) => ({ ...prev, forwarding_phone_number: formatted }))
   }
 
   function isValidE164(phone: string) {
     return /^\+[1-9]\d{7,14}$/.test(phone)
+  }
+
+  async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file || !entrepreneur) return
+
+    if (file.size > 2 * 1024 * 1024) {
+      setLogoError('Le fichier dépasse 2 MB.')
+      return
+    }
+
+    setUploadingLogo(true)
+    setLogoError(null)
+    const supabase = createClient()
+
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? 'png'
+    const path = `${entrepreneur.id}/logo.${ext}`
+
+    const { error: uploadError } = await supabase.storage
+      .from('entrepreneur-logos')
+      .upload(path, file, { upsert: true, contentType: file.type })
+
+    if (uploadError) {
+      setLogoError(uploadError.message)
+      setUploadingLogo(false)
+      return
+    }
+
+    const { data: { publicUrl } } = supabase.storage
+      .from('entrepreneur-logos')
+      .getPublicUrl(path)
+
+    // Ajouter un cache-buster pour forcer le rechargement de l'image
+    const urlWithCacheBust = `${publicUrl}?t=${Date.now()}`
+
+    await supabase
+      .from('entrepreneurs')
+      .update({ logo_url: urlWithCacheBust })
+      .eq('id', entrepreneur.id)
+
+    setLogoUrl(urlWithCacheBust)
+    setUploadingLogo(false)
+
+    // Rafraîchir le layout (sidebar) pour afficher le nouveau logo
+    router.refresh()
+  }
+
+  async function handleLogoRemove() {
+    if (!entrepreneur) return
+    const supabase = createClient()
+    await supabase.from('entrepreneurs').update({ logo_url: null }).eq('id', entrepreneur.id)
+    setLogoUrl(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+    router.refresh()
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -77,7 +137,6 @@ export default function SettingsGeneralPage() {
     setSaving(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 3000)
-    // Reload layout so the new locale is applied immediately
     router.refresh()
   }
 
@@ -87,6 +146,64 @@ export default function SettingsGeneralPage() {
   return (
     <div className="bg-white rounded-xl border p-6 max-w-2xl">
       <h2 className="font-semibold text-gray-900 mb-6">{t.settings.subtitle}</h2>
+
+      {/* ─── Logo ─────────────────────────────────────────────── */}
+      <div className="pb-6 mb-6 border-b">
+        <label className={labelClass}>Logo de l&apos;entreprise</label>
+        <div className="flex items-center gap-5 mt-2">
+          {/* Aperçu */}
+          <div className="w-20 h-20 rounded-xl border-2 border-dashed border-gray-200 flex items-center justify-center overflow-hidden bg-gray-50 shrink-0">
+            {logoUrl ? (
+              <Image
+                src={logoUrl}
+                alt="Logo"
+                width={80}
+                height={80}
+                className="w-full h-full object-contain"
+                unoptimized
+              />
+            ) : (
+              <ImageIcon className="w-8 h-8 text-gray-300" />
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <label className="cursor-pointer">
+              <span className={`inline-flex items-center gap-2 text-sm bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium px-4 py-2 rounded-lg transition-colors ${uploadingLogo ? 'opacity-60 cursor-not-allowed' : ''}`}>
+                <Upload className="w-4 h-4" />
+                {uploadingLogo ? 'Téléversement…' : 'Choisir un logo'}
+              </span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/svg+xml"
+                className="hidden"
+                disabled={uploadingLogo}
+                onChange={handleLogoUpload}
+              />
+            </label>
+
+            <p className="text-xs text-gray-400">JPG, PNG, WebP, SVG — max 2 Mo</p>
+
+            {logoUrl && (
+              <button
+                type="button"
+                onClick={handleLogoRemove}
+                className="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-700 transition-colors"
+              >
+                <X className="w-3 h-3" />
+                Supprimer le logo
+              </button>
+            )}
+
+            {logoError && (
+              <p className="text-xs text-red-600">{logoError}</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ─── Formulaire principal ─────────────────────────────── */}
       <form onSubmit={handleSave} className="space-y-5">
         <div>
           <label className={labelClass}>{t.settings.fields.businessName}</label>
@@ -137,11 +254,12 @@ export default function SettingsGeneralPage() {
             <p className="text-blue-600 italic">Si vous entrez 10 chiffres sans le +1, la correction est automatique.</p>
           </div>
           <p className="text-xs text-blue-700">
-            Quand un client demande à parler à un humain, l'agent IA transfère l'appel vers ce numéro (votre cellulaire ou ligne directe).
-            Après avoir modifié ce numéro, resynchronisez l'agent dans{' '}
+            Quand un client demande à parler à un humain, l&apos;agent IA transfère l&apos;appel vers ce numéro (votre cellulaire ou ligne directe).
+            Après avoir modifié ce numéro, resynchronisez l&apos;agent dans{' '}
             <a href="/settings/integrations" className="underline font-medium">Intégrations</a>.
           </p>
         </div>
+
         <div>
           <label className={labelClass}>{t.settings.fields.address}</label>
           <input name="address" value={form.address} onChange={handleChange} className={inputClass} />

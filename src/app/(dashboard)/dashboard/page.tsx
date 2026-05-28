@@ -1,27 +1,35 @@
 import { createClient } from '@/lib/supabase/server'
-import { CalendarDays, Users, Wrench, Star } from 'lucide-react'
+import { CalendarDays, Users, Wrench, Star, Bot, Clock, TrendingUp } from 'lucide-react'
 import { format } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import Link from 'next/link'
 
+export const dynamic = 'force-dynamic'
+
 export default async function DashboardPage() {
   const supabase = await createClient()
 
-  const today = new Date()
-  const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString()
-  const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString()
+  const now = new Date()
+  const startOfDay = new Date(now)
+  startOfDay.setHours(0, 0, 0, 0)
+  const endOfDay = new Date(now)
+  endOfDay.setHours(23, 59, 59, 999)
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
 
   const [
     { count: appointmentsToday },
     { count: totalClients },
     { data: servicesInProgress },
     { data: recentSurveys },
+    { count: vapiTotal },
+    { count: vapiThisMonth },
+    { count: totalAppts },
   ] = await Promise.all([
     supabase
       .from('appointments')
       .select('*', { count: 'exact', head: true })
-      .gte('scheduled_at', startOfDay)
-      .lte('scheduled_at', endOfDay)
+      .gte('scheduled_at', startOfDay.toISOString())
+      .lte('scheduled_at', endOfDay.toISOString())
       .neq('status', 'cancelled'),
     supabase
       .from('clients')
@@ -38,7 +46,38 @@ export default async function DashboardPage() {
       .not('rating', 'is', null)
       .order('responded_at', { ascending: false })
       .limit(5),
+    // IA — total RDV pris par l'agent vocal
+    supabase
+      .from('appointments')
+      .select('*', { count: 'exact', head: true })
+      .eq('created_via', 'vapi'),
+    // IA — RDV pris ce mois
+    supabase
+      .from('appointments')
+      .select('*', { count: 'exact', head: true })
+      .eq('created_via', 'vapi')
+      .gte('scheduled_at', startOfMonth),
+    // Total RDV non annulés (pour calculer le % IA)
+    supabase
+      .from('appointments')
+      .select('*', { count: 'exact', head: true })
+      .neq('status', 'cancelled'),
   ])
+
+  // Calcul du temps économisé (5 min par RDV pris par IA = appel téléphonique évité)
+  const vapiCount = vapiTotal ?? 0
+  const minutesSaved = vapiCount * 5
+  const hoursSaved = Math.floor(minutesSaved / 60)
+  const remainingMins = minutesSaved % 60
+  const timeSavedLabel =
+    minutesSaved === 0
+      ? '—'
+      : hoursSaved > 0
+      ? `${hoursSaved}h${remainingMins > 0 ? ` ${remainingMins}min` : ''}`
+      : `${minutesSaved} min`
+
+  const aiShare =
+    totalAppts && totalAppts > 0 ? Math.round((vapiCount / totalAppts) * 100) : 0
 
   const stats = [
     {
@@ -85,7 +124,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* Statistiques */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
         {stats.map((stat) => {
           const Icon = stat.icon
           return (
@@ -104,6 +143,75 @@ export default async function DashboardPage() {
             </Link>
           )
         })}
+      </div>
+
+      {/* Impact de l'agent IA */}
+      <div className="bg-gradient-to-br from-indigo-50 to-purple-50 border border-indigo-100 rounded-xl p-5 mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
+              <Bot className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h2 className="font-semibold text-gray-900 text-sm leading-tight">Impact de l&apos;agent IA</h2>
+              <p className="text-xs text-indigo-500">Rendez-vous pris automatiquement</p>
+            </div>
+          </div>
+          {vapiThisMonth != null && vapiThisMonth > 0 && (
+            <span className="text-xs font-medium bg-indigo-100 text-indigo-700 px-2.5 py-1 rounded-full">
+              +{vapiThisMonth} ce mois
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-4">
+          {/* RDV pris par IA */}
+          <div className="bg-white rounded-lg p-4 border border-indigo-100">
+            <div className="flex items-center gap-2 mb-1.5">
+              <Bot className="w-3.5 h-3.5 text-indigo-400" />
+              <span className="text-xs text-gray-500">RDV pris par l&apos;IA</span>
+            </div>
+            <div className="text-2xl font-bold text-indigo-700">{vapiCount}</div>
+            <div className="text-xs text-gray-400 mt-0.5">
+              {totalAppts ? `sur ${totalAppts} au total` : 'rendez-vous'}
+            </div>
+          </div>
+
+          {/* Temps économisé */}
+          <div className="bg-white rounded-lg p-4 border border-indigo-100">
+            <div className="flex items-center gap-2 mb-1.5">
+              <Clock className="w-3.5 h-3.5 text-purple-400" />
+              <span className="text-xs text-gray-500">Temps économisé</span>
+            </div>
+            <div className="text-2xl font-bold text-purple-700">{timeSavedLabel}</div>
+            <div className="text-xs text-gray-400 mt-0.5">
+              ~5 min par appel évité
+            </div>
+          </div>
+
+          {/* Part IA */}
+          <div className="bg-white rounded-lg p-4 border border-indigo-100">
+            <div className="flex items-center gap-2 mb-1.5">
+              <TrendingUp className="w-3.5 h-3.5 text-green-400" />
+              <span className="text-xs text-gray-500">Part de l&apos;IA</span>
+            </div>
+            <div className="text-2xl font-bold text-green-700">
+              {vapiCount > 0 ? `${aiShare}%` : '—'}
+            </div>
+            <div className="mt-2 w-full bg-gray-100 rounded-full h-1.5">
+              <div
+                className="bg-green-500 h-1.5 rounded-full transition-all"
+                style={{ width: `${aiShare}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {vapiCount === 0 && (
+          <p className="text-xs text-indigo-400 mt-3 text-center">
+            Les statistiques apparaîtront dès que l&apos;agent IA aura pris ses premiers rendez-vous.
+          </p>
+        )}
       </div>
 
       {/* Services en cours */}

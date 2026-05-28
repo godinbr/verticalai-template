@@ -6,6 +6,7 @@ import {
   LayoutDashboard, Users, CalendarDays, Wrench,
   BarChart2, Settings, Phone, LogOut, Tablet, CreditCard
 } from 'lucide-react'
+import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { isModuleActive, MODULE_SLUGS } from '@/utils/modules'
@@ -105,9 +106,22 @@ export default function Sidebar({ entrepreneur, currentUser, activeModules }: Pr
       {/* Logo + entreprise */}
       <div className="px-6 py-5 border-b">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-            <Phone className="w-4 h-4 text-white" />
-          </div>
+          {entrepreneur.logo_url ? (
+            <div className="w-8 h-8 rounded-lg overflow-hidden border bg-gray-50 shrink-0 flex items-center justify-center">
+              <Image
+                src={entrepreneur.logo_url}
+                alt={entrepreneur.business_name}
+                width={32}
+                height={32}
+                className="w-full h-full object-contain"
+                unoptimized
+              />
+            </div>
+          ) : (
+            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shrink-0">
+              <Phone className="w-4 h-4 text-white" />
+            </div>
+          )}
           <div>
             <div className="text-sm font-semibold text-gray-900 leading-tight">
               {entrepreneur.business_name}
