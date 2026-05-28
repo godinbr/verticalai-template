@@ -37,17 +37,27 @@ export default function ClientForm({ client, entrepreneurId }: Props) {
 
     const supabase = createClient()
 
+    // Les champs optionnels vides doivent être null, jamais une chaîne vide.
+    // La contrainte unique (entrepreneur_id, email) autorise plusieurs NULL
+    // mais bloquerait plusieurs '' identiques.
+    const payload = {
+      ...form,
+      email: form.email.trim() || null,
+      phone: form.phone.trim() || null,
+      notes: form.notes.trim() || null,
+    }
+
     if (isEdit) {
       const { error } = await supabase
         .from('clients')
-        .update(form)
+        .update(payload)
         .eq('id', client.id)
 
       if (error) { setError(error.message); setSaving(false); return }
     } else {
       const { error } = await supabase
         .from('clients')
-        .insert({ ...form, entrepreneur_id: entrepreneurId })
+        .insert({ ...payload, entrepreneur_id: entrepreneurId })
 
       if (error) { setError(error.message); setSaving(false); return }
     }
