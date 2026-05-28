@@ -20,7 +20,7 @@ CREATE INDEX idx_vehicles_entrepreneur ON vehicles(entrepreneur_id);
 
 CREATE TRIGGER trg_vehicles_updated_at
   BEFORE UPDATE ON vehicles
-  EXECUTE FUNCTION update_updated_at_column();
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 ALTER TABLE vehicles ENABLE ROW LEVEL SECURITY;
 
