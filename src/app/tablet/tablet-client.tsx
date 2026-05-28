@@ -55,8 +55,11 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
   const [activeServiceId, setActiveServiceId] = useState<string | null>(
     initialServices[0]?.id ?? null
   )
+  const [mounted, setMounted] = useState(false)
   const [applyingChecklist, setApplyingChecklist] = useState(false)
   const [applyChecklistError, setApplyChecklistError] = useState<string | null>(null)
+
+  React.useEffect(() => { setMounted(true) }, [])
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
   const [noteText, setNoteText] = useState('')
   const [saving, setSaving] = useState(false)
@@ -188,6 +191,8 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
 
   const hasServices = services.length > 0
   const hasAgenda = upcomingAppointments.length > 0
+
+  if (!mounted) return <div className="min-h-screen bg-gray-900" />
 
   return (
     <div className="min-h-screen bg-gray-900 text-white flex flex-col">
