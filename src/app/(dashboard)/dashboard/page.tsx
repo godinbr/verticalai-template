@@ -1,10 +1,19 @@
 import { createClient } from '@/lib/supabase/server'
-import { CalendarDays, Users, Wrench, Star, Bot, Clock, TrendingUp } from 'lucide-react'
+import { CalendarDays, Users, Wrench, Star, Bot, Clock, TrendingUp, Phone } from 'lucide-react'
 import { format } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
+
+function formatDuration(minutes: number): string {
+  if (minutes === 0) return '—'
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h > 0 && m > 0) return `${h}h ${m}min`
+  if (h > 0) return `${h}h`
+  return `${m}min`
+}
 
 export default async function DashboardPage() {
   const supabase = await createClient()
@@ -21,9 +30,13 @@ export default async function DashboardPage() {
     { count: totalClients },
     { data: servicesInProgress },
     { data: recentSurveys },
-    { count: vapiTotal },
-    { count: vapiThisMonth },
+    // IA — RDV pris via l'agent
+    { count: vapiAppts },
+    { count: vapiApptsMois },
     { count: totalAppts },
+    // IA — Appels traités (même sans RDV créé)
+    { data: vapiCalls },
+    { count: vapiCallsMois },
   ] = await Promise.all([
     supabase
       .from('appointments')
@@ -46,38 +59,57 @@ export default async function DashboardPage() {
       .not('rating', 'is', null)
       .order('responded_at', { ascending: false })
       .limit(5),
-    // IA — total RDV pris par l'agent vocal
+    // RDV réellement créés par l'agent IA
     supabase
       .from('appointments')
       .select('*', { count: 'exact', head: true })
       .eq('created_via', 'vapi'),
-    // IA — RDV pris ce mois
     supabase
       .from('appointments')
       .select('*', { count: 'exact', head: true })
       .eq('created_via', 'vapi')
       .gte('scheduled_at', startOfMonth),
-    // Total RDV non annulés (pour calculer le % IA)
     supabase
       .from('appointments')
       .select('*', { count: 'exact', head: true })
       .neq('status', 'cancelled'),
+    // Tous les appels traités par l'agent (avec durée pour calculer le temps économisé)
+    supabase
+      .from('communications')
+      .select('duration_seconds')
+      .not('vapi_call_id', 'is', null)
+      .eq('direction', 'inbound'),
+    // Appels IA ce mois
+    supabase
+      .from('communications')
+      .select('*', { count: 'exact', head: true })
+      .not('vapi_call_id', 'is', null)
+      .eq('direction', 'inbound')
+      .gte('created_at', startOfMonth),
   ])
 
-  // Calcul du temps économisé (5 min par RDV pris par IA = appel téléphonique évité)
-  const vapiCount = vapiTotal ?? 0
-  const minutesSaved = vapiCount * 5
-  const hoursSaved = Math.floor(minutesSaved / 60)
-  const remainingMins = minutesSaved % 60
-  const timeSavedLabel =
-    minutesSaved === 0
-      ? '—'
-      : hoursSaved > 0
-      ? `${hoursSaved}h${remainingMins > 0 ? ` ${remainingMins}min` : ''}`
-      : `${minutesSaved} min`
+  // Temps réellement économisé = somme des durées d'appels gérés par l'IA
+  const totalCallSeconds = (vapiCalls ?? []).reduce(
+    (sum, c) => sum + (Number(c.duration_seconds) || 0),
+    0
+  )
+  const totalCallCount = vapiCalls?.length ?? 0
+  // Si on n'a pas de durée, estimer à 3 min/appel
+  const estimatedSeconds =
+    totalCallSeconds > 0 ? totalCallSeconds : totalCallCount * 3 * 60
+  const savedMinutes = Math.round(estimatedSeconds / 60)
+  const timeSavedLabel = formatDuration(savedMinutes)
+  const durationNote =
+    totalCallSeconds > 0 ? 'durée réelle des appels' : '~3 min estimé/appel'
 
+  // Métriques combinées pour l'affichage
+  const aiInteractions = totalCallCount  // appels traités par l'IA (toutes issues confondues)
+  const aiBookings = vapiAppts ?? 0      // sous-ensemble : ceux qui ont abouti à un RDV
   const aiShare =
-    totalAppts && totalAppts > 0 ? Math.round((vapiCount / totalAppts) * 100) : 0
+    totalAppts && totalAppts > 0 && aiBookings > 0
+      ? Math.round((aiBookings / totalAppts) * 100)
+      : 0
+  const hasAiData = aiInteractions > 0 || aiBookings > 0
 
   const stats = [
     {
@@ -154,63 +186,72 @@ export default async function DashboardPage() {
             </div>
             <div>
               <h2 className="font-semibold text-gray-900 text-sm leading-tight">Impact de l&apos;agent IA</h2>
-              <p className="text-xs text-indigo-500">Rendez-vous pris automatiquement</p>
+              <p className="text-xs text-indigo-500">Appels et rendez-vous gérés automatiquement</p>
             </div>
           </div>
-          {vapiThisMonth != null && vapiThisMonth > 0 && (
+          {(vapiCallsMois ?? 0) > 0 && (
             <span className="text-xs font-medium bg-indigo-100 text-indigo-700 px-2.5 py-1 rounded-full">
-              +{vapiThisMonth} ce mois
+              +{vapiCallsMois} appel{(vapiCallsMois ?? 0) > 1 ? 's' : ''} ce mois
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
-          {/* RDV pris par IA */}
-          <div className="bg-white rounded-lg p-4 border border-indigo-100">
-            <div className="flex items-center gap-2 mb-1.5">
-              <Bot className="w-3.5 h-3.5 text-indigo-400" />
-              <span className="text-xs text-gray-500">RDV pris par l&apos;IA</span>
+        {hasAiData ? (
+          <div className="grid grid-cols-3 gap-4">
+            {/* Appels traités */}
+            <div className="bg-white rounded-lg p-4 border border-indigo-100">
+              <div className="flex items-center gap-2 mb-1.5">
+                <Phone className="w-3.5 h-3.5 text-indigo-400" />
+                <span className="text-xs text-gray-500">Appels gérés par l&apos;IA</span>
+              </div>
+              <div className="text-2xl font-bold text-indigo-700">{aiInteractions}</div>
+              <div className="text-xs text-gray-400 mt-0.5">
+                {aiBookings > 0 ? `dont ${aiBookings} RDV confirmé${aiBookings > 1 ? 's' : ''}` : 'aucun RDV créé'}
+              </div>
             </div>
-            <div className="text-2xl font-bold text-indigo-700">{vapiCount}</div>
-            <div className="text-xs text-gray-400 mt-0.5">
-              {totalAppts ? `sur ${totalAppts} au total` : 'rendez-vous'}
+
+            {/* Temps économisé */}
+            <div className="bg-white rounded-lg p-4 border border-indigo-100">
+              <div className="flex items-center gap-2 mb-1.5">
+                <Clock className="w-3.5 h-3.5 text-purple-400" />
+                <span className="text-xs text-gray-500">Temps économisé</span>
+              </div>
+              <div className="text-2xl font-bold text-purple-700">{timeSavedLabel}</div>
+              <div className="text-xs text-gray-400 mt-0.5">{durationNote}</div>
+            </div>
+
+            {/* Part IA / RDV */}
+            <div className="bg-white rounded-lg p-4 border border-indigo-100">
+              <div className="flex items-center gap-2 mb-1.5">
+                <TrendingUp className="w-3.5 h-3.5 text-green-400" />
+                <span className="text-xs text-gray-500">RDV via agent</span>
+              </div>
+              {aiBookings > 0 ? (
+                <>
+                  <div className="text-2xl font-bold text-green-700">{aiShare}%</div>
+                  <div className="mt-2 w-full bg-gray-100 rounded-full h-1.5">
+                    <div
+                      className="bg-green-500 h-1.5 rounded-full transition-all"
+                      style={{ width: `${aiShare}%` }}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-2xl font-bold text-gray-400">—</div>
+                  <div className="text-xs text-gray-400 mt-0.5">
+                    {aiInteractions > 0 ? 'Appels traités, RDV pris manuellement' : ''}
+                  </div>
+                </>
+              )}
             </div>
           </div>
-
-          {/* Temps économisé */}
-          <div className="bg-white rounded-lg p-4 border border-indigo-100">
-            <div className="flex items-center gap-2 mb-1.5">
-              <Clock className="w-3.5 h-3.5 text-purple-400" />
-              <span className="text-xs text-gray-500">Temps économisé</span>
-            </div>
-            <div className="text-2xl font-bold text-purple-700">{timeSavedLabel}</div>
-            <div className="text-xs text-gray-400 mt-0.5">
-              ~5 min par appel évité
-            </div>
+        ) : (
+          <div className="text-center py-4">
+            <p className="text-xs text-indigo-400">
+              Les statistiques apparaîtront dès que l&apos;agent IA aura traité ses premiers appels.
+            </p>
           </div>
-
-          {/* Part IA */}
-          <div className="bg-white rounded-lg p-4 border border-indigo-100">
-            <div className="flex items-center gap-2 mb-1.5">
-              <TrendingUp className="w-3.5 h-3.5 text-green-400" />
-              <span className="text-xs text-gray-500">Part de l&apos;IA</span>
-            </div>
-            <div className="text-2xl font-bold text-green-700">
-              {vapiCount > 0 ? `${aiShare}%` : '—'}
-            </div>
-            <div className="mt-2 w-full bg-gray-100 rounded-full h-1.5">
-              <div
-                className="bg-green-500 h-1.5 rounded-full transition-all"
-                style={{ width: `${aiShare}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {vapiCount === 0 && (
-          <p className="text-xs text-indigo-400 mt-3 text-center">
-            Les statistiques apparaîtront dès que l&apos;agent IA aura pris ses premiers rendez-vous.
-          </p>
         )}
       </div>
 
