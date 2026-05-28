@@ -147,8 +147,12 @@ export default function ServiceTypesClient({ initialServices, initialTemplates, 
 
   async function deleteService(id: string) {
     if (!confirm('Supprimer ce type de service ?')) return
-    const supabase = createClient()
-    await supabase.from('service_types').delete().eq('id', id)
+    const res = await fetch(`/api/settings/service-types/${id}`, { method: 'DELETE' })
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}))
+      setError(json.error ?? 'Erreur lors de la suppression')
+      return
+    }
     setServices((prev) => prev.filter((s) => s.id !== id))
   }
 
