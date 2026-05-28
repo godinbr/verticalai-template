@@ -249,8 +249,8 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes,
         <input
           name="duration_minutes"
           type="number"
-          min={15}
-          step={15}
+          min={5}
+          step={5}
           value={form.duration_minutes}
           onChange={handleChange}
           required
