@@ -62,6 +62,7 @@ export interface Entrepreneur {
   country: string
   timezone: string
   locale: LanguageCode
+  agent_language: LanguageCode
   logo_url: string | null
   google_review_url: string | null
   google_calendar_id: string | null

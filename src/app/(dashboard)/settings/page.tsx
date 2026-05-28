@@ -19,6 +19,7 @@ export default function SettingsGeneralPage() {
     country: 'CA',
     timezone: 'America/Toronto',
     locale: 'fr',
+    agent_language: 'fr',
     google_review_url: '',
   })
   const [saving, setSaving] = useState(false)
@@ -38,6 +39,7 @@ export default function SettingsGeneralPage() {
           country: data.country ?? 'CA',
           timezone: data.timezone ?? 'America/Toronto',
           locale: data.locale ?? 'fr',
+          agent_language: data.agent_language ?? data.locale ?? 'fr',
           google_review_url: data.google_review_url ?? '',
         })
       }
@@ -156,14 +158,24 @@ export default function SettingsGeneralPage() {
             </select>
           </div>
           <div>
-            <label className={labelClass}>{t.settings.fields.language}</label>
+            <label className={labelClass}>{t.settings.fields.uiLanguage}</label>
             <select name="locale" value={form.locale} onChange={handleChange} className={inputClass}>
               <option value="fr">Français</option>
               <option value="en">English</option>
               <option value="es">Español</option>
             </select>
-            <p className="text-xs text-gray-400 mt-1">{t.settings.fields.languageHint}</p>
+            <p className="text-xs text-gray-400 mt-1">{t.settings.fields.uiLanguageHint}</p>
           </div>
+        </div>
+
+        <div>
+          <label className={labelClass}>{t.settings.fields.agentLanguage}</label>
+          <select name="agent_language" value={form.agent_language} onChange={handleChange} className={inputClass}>
+            <option value="fr">Français</option>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+          </select>
+          <p className="text-xs text-gray-400 mt-1">{t.settings.fields.agentLanguageHint}</p>
         </div>
 
         <div className="border-t pt-5">

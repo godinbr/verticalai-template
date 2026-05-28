@@ -26,7 +26,7 @@ export async function POST() {
     entrepreneur: entrepreneur as Entrepreneur,
     faqEntries: (faqEntries ?? []) as FaqEntry[],
     serviceTypes: (serviceTypes ?? []) as ServiceType[],
-    language: entrepreneur.locale,
+    language: (entrepreneur.agent_language ?? entrepreneur.locale),
     mode: 'inbound',
   })
 
@@ -92,7 +92,7 @@ export async function DELETE() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { data: entrepreneur } = await supabase.from('entrepreneurs').select('vapi_assistant_id').single()
+  const { data: entrepreneur } = await supabase.from('entrepreneurs').select('id, vapi_assistant_id').single()
 
   if (entrepreneur?.vapi_assistant_id) {
     await vapi.deleteAssistant(entrepreneur.vapi_assistant_id)
