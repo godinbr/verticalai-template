@@ -71,9 +71,12 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   const c = client as Client
 
   // Statistiques
-  const completedAppts = (appointments ?? []).filter((a) =>
-    ['completed', 'returned', 'survey_sent'].includes(a.status)
-  )
+  const completedAppts = (appointments ?? []).filter((a) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const svc = Array.isArray((a as any).services) ? (a as any).services[0] : (a as any).services
+    const effectiveStatus = svc?.status ?? a.status
+    return ['completed', 'returned', 'survey_sent', 'awaiting_approval', 'approved', 'client_notified'].includes(effectiveStatus)
+  })
   const avgRating =
     surveys && surveys.length > 0
       ? (surveys.reduce((sum, s) => sum + Number(s.rating ?? 0), 0) / surveys.length).toFixed(1)
@@ -148,7 +151,9 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                 {(appointments as any[]).map((appt) => {
                   // eslint-disable-next-line @typescript-eslint/no-explicit-any
                   const service = Array.isArray(appt.services) ? appt.services[0] : appt.services
-                  const statusInfo = STATUS_FR[appt.status] ?? { label: appt.status, color: 'bg-gray-100 text-gray-600' }
+                  // Préférer le statut du service (plus précis) au statut du RDV
+                  const displayStatus = service?.status ?? appt.status
+                  const statusInfo = STATUS_FR[displayStatus] ?? { label: displayStatus, color: 'bg-gray-100 text-gray-600' }
 
                   // Services demandés (junction table ou fallback)
                   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -190,11 +195,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                     <div key={appt.id} className="relative pl-10">
                       {/* Point timeline */}
                       <div className={`absolute left-2.5 top-4 w-3 h-3 rounded-full border-2 border-white ${
-                        appt.status === 'completed' || appt.status === 'returned' || appt.status === 'survey_sent'
+                        ['completed', 'returned', 'survey_sent'].includes(displayStatus)
                           ? 'bg-green-500'
-                          : appt.status === 'cancelled'
+                          : displayStatus === 'cancelled'
                           ? 'bg-red-400'
-                          : appt.status === 'in_progress' || appt.status === 'checked_in'
+                          : ['in_progress', 'checked_in', 'awaiting_approval', 'approved', 'client_notified'].includes(displayStatus)
                           ? 'bg-orange-400'
                           : 'bg-blue-400'
                       } shadow`} />
