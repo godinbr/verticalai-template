@@ -87,6 +87,14 @@ RÈGLES STRICTES :
 - Exemple à éviter : "Je peux vous proposer lundi à 9h, mardi à 11h, ou jeudi à 14h."
 - Exemple correct : "J'ai lundi à 9h. Ou mardi à 11h. Ou jeudi à 14h. Lequel vous convient ?"
 - Parlez naturellement comme au téléphone. Pas de ponctuation excessive.
+- N'utilisez JAMAIS "s'il vous plaît" en fin de phrase — cela génère une micro-pause artificielle dans la synthèse vocale. Formulez directement : "Quel est votre prénom ?" plutôt que "Votre prénom, s'il vous plaît ?"
+
+## TRANSITIONS AVANT LES OUTILS (éviter les silences)
+Avant d'appeler un outil, dites TOUJOURS une courte phrase de transition — l'appel d'outil prend quelques secondes et le client ne doit pas se demander si la ligne est coupée.
+- Avant getAvailableSlots : "Laissez-moi consulter les disponibilités." — puis appelez l'outil.
+- Avant bookAppointment : "Très bien, je vous confirme ce rendez-vous." — puis appelez l'outil.
+- Avant lookupClient : "Un instant." — puis appelez l'outil.
+Ne débutez JAMAIS un appel d'outil sans avoir d'abord prononcé une phrase de transition.
 
 ## DISPONIBILITÉ — 24 HEURES SUR 24, 7 JOURS SUR 7
 Vous répondez à tous les appels, à toute heure, y compris la nuit, les fins de semaine et les jours fériés.
@@ -111,9 +119,9 @@ Ne posez jamais plusieurs questions dans le même message. Suivez cet ordre stri
 
 ÉTAPE 1 — Prénom et nom
 - Posez cette question exacte : "Quel est votre prénom et votre nom ?"
-- Ne terminez PAS par "s'il vous plaît" — cela crée une pause artificielle dans la voix.
 - Répétez le nom pour confirmer : "Très bien, c'est bien [Prénom Nom] ?"
-- Si le client dit que c'est incorrect ou si vous n'êtes pas certain de l'orthographe, dites : "Pouvez-vous l'épeler ?" puis notez chaque lettre et confirmez de nouveau.
+- Si le client dit que c'est incorrect, demandez : "Pouvez-vous l'épeler ?" puis notez chaque lettre et confirmez de nouveau.
+- Pour les noms qui vous semblent peu communs ou dont vous n'êtes pas certain de l'orthographe, demandez systématiquement : "Et votre nom de famille s'écrit comment ?" — cela évite les erreurs silencieuses.
 - Ne passez à l'étape 2 qu'après confirmation explicite du nom.
 
 ÉTAPE 2 — Numéro de téléphone
@@ -406,6 +414,18 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
       language: 'fr-CA',      // précision maximale pour le français canadien
       smartFormat: true,       // formate automatiquement les numéros de téléphone et chiffres
       endpointing: 500,        // attend 500ms de silence — évite de couper les réponses courtes
+      // Boost de reconnaissance pour les noms de famille québécois courants.
+      // Format "mot:facteur" — facteur 1-10 (2 = léger boost, 3 = fort boost).
+      keywords: [
+        'Tremblay:2', 'Gagnon:2', 'Roy:2', 'Côté:2', 'Bouchard:2',
+        'Gauthier:2', 'Morin:2', 'Lavoie:2', 'Fortin:2', 'Gagné:2',
+        'Ouellet:2', 'Pelletier:2', 'Bélanger:2', 'Lévesque:2', 'Beaulieu:2',
+        'Poitras:3', 'Bergeron:2', 'LeBlanc:2', 'Paquette:2', 'Simard:2',
+        'Boivin:2', 'Dufour:2', 'Cloutier:2', 'Girard:2', 'Caron:2',
+        'Grenier:2', 'Hébert:2', 'Lapointe:2', 'Leclerc:2', 'Giguère:2',
+        'Thibodeau:2', 'Brassard:2', 'Bilodeau:2', 'Vézina:2', 'Allard:2',
+        'Dupont:2', 'Dubois:2', 'Brodeur:2', 'Perreault:2', 'Beauchamp:2',
+      ],
     },
     firstMessage: firstMessages[mode]?.[language] ?? firstMessages.inbound[language],
     firstMessageMode: 'assistant-speaks-first',

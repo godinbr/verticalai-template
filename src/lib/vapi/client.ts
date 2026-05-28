@@ -105,6 +105,7 @@ export interface VapiAssistantPayload {
     language?: string
     smartFormat?: boolean   // formate automatiquement les chiffres, dates et numéros de tél.
     endpointing?: number    // ms de silence avant de considérer l'énoncé terminé (défaut ~300ms)
+    keywords?: string[]     // boost de reconnaissance pour noms propres (format "mot:facteur")
   }
   firstMessage: string
   firstMessageMode?: 'assistant-speaks-first'
