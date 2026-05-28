@@ -476,11 +476,28 @@ async function getAvailableSlots(
     }
   }
 
+  // Formater chaque créneau avec l'heure locale déjà convertie pour éviter toute confusion UTC/local
+  // L'agent doit utiliser `label` pour parler au client, et `scheduled_at` pour bookAppointment.
+  const labelFormatter = new Intl.DateTimeFormat('fr-CA', {
+    timeZone: tz,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+
+  const formattedSlots = result.map((iso) => ({
+    scheduled_at: iso,               // chaîne ISO UTC — à passer telle quelle à bookAppointment
+    label: labelFormatter.format(new Date(iso)), // ex: "mercredi 28 mai à 09 h 00" — heure locale
+  }))
+
   const hadPreference = preferred_day_of_week !== undefined || preferred_time_of_day !== undefined
   const foundPreferred = preferredSlots.length > 0
 
   return {
-    slots: result,
+    slots: formattedSlots,
     note: hadPreference && !foundPreferred
       ? 'Aucun créneau disponible pour cette préférence. Voici les prochains créneaux disponibles.'
       : undefined,
