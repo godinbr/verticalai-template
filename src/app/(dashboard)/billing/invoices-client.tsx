@@ -594,6 +594,7 @@ function InvoiceRow({ invoice: inv, onUpdate, onDelete }: {
 
               {/* Actions */}
               <div className="flex flex-wrap gap-2 pt-1">
+                {/* Imprimer — toujours visible */}
                 <a
                   href={`/print/invoices/${inv.id}`}
                   target="_blank"
@@ -603,10 +604,10 @@ function InvoiceRow({ invoice: inv, onUpdate, onDelete }: {
                   <Printer className="w-3.5 h-3.5" />
                   Imprimer
                 </a>
-              </div>
-              {!['paid', 'cancelled'].includes(inv.status) && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {balance > 0 && (
+
+                {!['paid', 'cancelled'].includes(inv.status) && <>
+                  {/* Enregistrer un paiement — visible tant que la facture n'est pas entièrement payée */}
+                  {balance >= 0.01 && (
                     <button
                       onClick={() => { setShowPaymentForm(p => !p); if (!expanded) setExpanded(true) }}
                       className="inline-flex items-center gap-1.5 text-xs bg-green-600 text-white px-3 py-1.5 rounded-lg hover:bg-green-700 font-medium"
@@ -631,8 +632,8 @@ function InvoiceRow({ invoice: inv, onUpdate, onDelete }: {
                   <button onClick={() => markStatus('cancelled')} className="text-xs bg-white border text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50 font-medium">
                     Annuler la facture
                   </button>
-                </div>
-              )}
+                </>}
+              </div>
               {inv.status === 'paid' && inv.paid_at && (
                 <p className="text-xs text-green-600 flex items-center gap-1">
                   <CheckCircle className="w-3.5 h-3.5" />
