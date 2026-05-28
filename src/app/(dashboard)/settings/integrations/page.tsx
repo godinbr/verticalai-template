@@ -14,6 +14,8 @@ export default async function IntegrationsPage() {
     ? getGoogleAuthUrl(entrepreneur.id)
     : ''
 
+  const twilioPhone = entrepreneur?.twilio_phone_number ?? process.env.TWILIO_PHONE_NUMBER ?? null
+
   return (
     <div>
       <div className="mb-6">
@@ -25,10 +27,10 @@ export default async function IntegrationsPage() {
       <IntegrationsClient
         googleConnected={!!entrepreneur?.google_calendar_id}
         googleAccountEmail={entrepreneur?.google_account_email ?? null}
-        twilioConnected={!!entrepreneur?.twilio_phone_number}
+        twilioConnected={!!twilioPhone}
         vapiConnected={!!entrepreneur?.vapi_assistant_id}
         googleAuthUrl={googleAuthUrl}
-        twilioPhone={entrepreneur?.twilio_phone_number ?? null}
+        twilioPhone={twilioPhone}
         vapiAssistantId={entrepreneur?.vapi_assistant_id ?? null}
         vapiLastSyncedAt={entrepreneur?.vapi_last_synced_at ?? null}
       />
