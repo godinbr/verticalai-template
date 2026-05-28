@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { CheckCircle, Zap, CreditCard, ExternalLink, AlertCircle, Crown } from 'lucide-react'
-import { PLANS, PLAN_FEATURES } from '@/lib/stripe/client'
+import { PLAN_FEATURES } from '@/lib/stripe/client'
 
 type Lang = 'fr' | 'en' | 'es'
 
@@ -15,149 +15,108 @@ type BillingStatus = {
   founder_spots_total: number
 }
 
-// ─── Traductions ─────────────────────────────────────────────────────────────
 const T: Record<Lang, Record<string, string>> = {
   fr: {
     title: 'Facturation',
     subtitle: 'Abonnement plateforme ServAI',
-
-    // Plan actif
     active_founder: 'Plan Fondateur actif',
     active_pro: 'Plan Pro actif',
     active_annual: 'Plan Pro Annuel actif',
     price_locked: 'Prix verrouillé à vie',
     renews_auto: 'Renouvellement automatique',
     ends_on: 'Se termine le',
-    manage: 'Gérer',
+    manage: 'Gérer l\'abonnement',
     loading: 'Chargement...',
-
-    // Toggle
+    // Activation (non abonné)
+    not_subscribed_title: 'Aucun abonnement actif',
+    not_subscribed_desc: 'Activez votre abonnement pour continuer à utiliser ServAI sans interruption.',
+    plan_founder: 'Fondateur',
+    plan_founder_price: '49 $/mois',
+    plan_founder_note: 'Prix garanti à vie · Offre limitée',
+    plan_founder_spots: 'place(s) restante(s)',
+    plan_pro: 'Pro',
+    plan_pro_monthly_price: '79 $/mois',
+    plan_pro_annual_price: '65,83 $/mois',
+    plan_pro_annual_note: 'Facturé 790 $/an · 2 mois gratuits',
     billing_label: 'Facturation :',
     monthly: 'Mensuelle',
-    annual: 'Annuelle',
-    saving_badge: '-17%',
-
-    // Plans
-    founder_badge: '🏅 OFFRE FONDATEUR',
-    founder_name: 'Fondateur',
-    founder_price_note: 'Prix garanti à vie — jamais augmenté',
-    founder_desc: 'Réservé aux premiers clients. Prix verrouillé à vie.',
-    founder_cta: 'Réserver ma place fondateur',
-    spots_remaining: 'Places restantes',
-    spots_almost_full: '⚠️ Presque complet !',
-    spots_available_one: 'place disponible',
-    spots_available_many: 'places disponibles',
-
-    pro_name: 'Pro',
-    pro_monthly_note: 'Sans engagement, annulable à tout moment',
-    pro_annual_note: 'Facturé 790 $/an · 2 mois gratuits',
-    pro_annual_badge: '2 mois gratuits',
-    pro_cta_monthly: 'Commencer — 79 $/mois',
-    pro_cta_annual: 'Commencer — 790 $/an',
-    recommended: 'RECOMMANDÉ',
-
-    // Notifications
+    annual: 'Annuelle (-17%)',
+    cta_founder: 'Choisir Fondateur',
+    cta_pro: 'Choisir Pro',
     success_generic: 'Abonnement activé !',
     success_founder: ' Bienvenue parmi les fondateurs — votre prix est verrouillé à vie.',
     success_pro: ' Votre plan Pro mensuel est actif.',
     success_annual: ' Votre plan Pro annuel est actif — vous économisez 2 mois.',
     cancelled: 'Paiement annulé. Vous pouvez réessayer à tout moment.',
-
-    // Pied de page
-    footer: "Paiement sécurisé par Stripe · Annulation à tout moment sans frais · L'abonnement couvre l'accès à la plateforme. L'utilisation de l'agent IA (appels, SMS) est facturée séparément en crédits.",
+    footer: "Paiement sécurisé par Stripe · Annulation à tout moment sans frais · L'abonnement couvre l'accès à la plateforme.",
   },
-
   en: {
     title: 'Billing',
     subtitle: 'ServAI Platform Subscription',
-
     active_founder: 'Founder Plan active',
     active_pro: 'Pro Plan active',
     active_annual: 'Annual Pro Plan active',
     price_locked: 'Price locked for life',
     renews_auto: 'Renews automatically',
     ends_on: 'Ends on',
-    manage: 'Manage',
+    manage: 'Manage subscription',
     loading: 'Loading...',
-
+    not_subscribed_title: 'No active subscription',
+    not_subscribed_desc: 'Activate your subscription to keep using ServAI without interruption.',
+    plan_founder: 'Founder',
+    plan_founder_price: '$49/mo',
+    plan_founder_note: 'Price locked for life · Limited offer',
+    plan_founder_spots: 'spot(s) remaining',
+    plan_pro: 'Pro',
+    plan_pro_monthly_price: '$79/mo',
+    plan_pro_annual_price: '$65.83/mo',
+    plan_pro_annual_note: 'Billed $790/yr · 2 months free',
     billing_label: 'Billing:',
     monthly: 'Monthly',
-    annual: 'Annual',
-    saving_badge: '-17%',
-
-    founder_badge: '🏅 FOUNDER OFFER',
-    founder_name: 'Founder',
-    founder_price_note: 'Price guaranteed for life — never increased',
-    founder_desc: 'Reserved for early customers. Price locked forever.',
-    founder_cta: 'Reserve my founder spot',
-    spots_remaining: 'Spots remaining',
-    spots_almost_full: '⚠️ Almost full!',
-    spots_available_one: 'spot available',
-    spots_available_many: 'spots available',
-
-    pro_name: 'Pro',
-    pro_monthly_note: 'No commitment, cancel anytime',
-    pro_annual_note: 'Billed $790/year · 2 months free',
-    pro_annual_badge: '2 months free',
-    pro_cta_monthly: 'Get started — $79/mo',
-    pro_cta_annual: 'Get started — $790/yr',
-    recommended: 'RECOMMENDED',
-
+    annual: 'Annual (-17%)',
+    cta_founder: 'Choose Founder',
+    cta_pro: 'Choose Pro',
     success_generic: 'Subscription activated!',
     success_founder: ' Welcome to the founders — your price is locked for life.',
     success_pro: ' Your monthly Pro plan is active.',
     success_annual: ' Your annual Pro plan is active — you save 2 months.',
     cancelled: 'Payment cancelled. You can try again anytime.',
-
-    footer: 'Secure payment by Stripe · Cancel anytime at no charge · The subscription covers platform access. AI agent usage (calls, SMS) is billed separately as credits.',
+    footer: 'Secure payment by Stripe · Cancel anytime · Subscription covers platform access.',
   },
-
   es: {
     title: 'Facturación',
     subtitle: 'Suscripción a la plataforma ServAI',
-
     active_founder: 'Plan Fundador activo',
     active_pro: 'Plan Pro activo',
     active_annual: 'Plan Pro Anual activo',
     price_locked: 'Precio garantizado de por vida',
     renews_auto: 'Renovación automática',
     ends_on: 'Termina el',
-    manage: 'Gestionar',
+    manage: 'Gestionar suscripción',
     loading: 'Cargando...',
-
+    not_subscribed_title: 'Sin suscripción activa',
+    not_subscribed_desc: 'Active su suscripción para continuar usando ServAI sin interrupciones.',
+    plan_founder: 'Fundador',
+    plan_founder_price: '$49/mes',
+    plan_founder_note: 'Precio garantizado de por vida · Oferta limitada',
+    plan_founder_spots: 'lugar(es) disponible(s)',
+    plan_pro: 'Pro',
+    plan_pro_monthly_price: '$79/mes',
+    plan_pro_annual_price: '$65,83/mes',
+    plan_pro_annual_note: 'Facturado $790/año · 2 meses gratis',
     billing_label: 'Facturación:',
     monthly: 'Mensual',
-    annual: 'Anual',
-    saving_badge: '-17%',
-
-    founder_badge: '🏅 OFERTA FUNDADOR',
-    founder_name: 'Fundador',
-    founder_price_note: 'Precio garantizado de por vida — nunca aumentará',
-    founder_desc: 'Reservado para los primeros clientes. Precio bloqueado para siempre.',
-    founder_cta: 'Reservar mi lugar de fundador',
-    spots_remaining: 'Lugares restantes',
-    spots_almost_full: '⚠️ ¡Casi completo!',
-    spots_available_one: 'lugar disponible',
-    spots_available_many: 'lugares disponibles',
-
-    pro_name: 'Pro',
-    pro_monthly_note: 'Sin compromiso, cancela cuando quieras',
-    pro_annual_note: 'Facturado $790/año · 2 meses gratis',
-    pro_annual_badge: '2 meses gratis',
-    pro_cta_monthly: 'Comenzar — $79/mes',
-    pro_cta_annual: 'Comenzar — $790/año',
-    recommended: 'RECOMENDADO',
-
+    annual: 'Anual (-17%)',
+    cta_founder: 'Elegir Fundador',
+    cta_pro: 'Elegir Pro',
     success_generic: '¡Suscripción activada!',
     success_founder: ' Bienvenido a los fundadores — su precio está bloqueado de por vida.',
     success_pro: ' Su plan Pro mensual está activo.',
     success_annual: ' Su plan Pro anual está activo — ahorra 2 meses.',
     cancelled: 'Pago cancelado. Puede intentarlo de nuevo en cualquier momento.',
-
-    footer: 'Pago seguro por Stripe · Cancele en cualquier momento sin cargos · La suscripción cubre el acceso a la plataforma. El uso del agente IA (llamadas, SMS) se factura por separado en créditos.',
+    footer: 'Pago seguro por Stripe · Cancele en cualquier momento · La suscripción cubre el acceso a la plataforma.',
   },
 }
-// ─────────────────────────────────────────────────────────────────────────────
 
 export default function BillingClient() {
   const searchParams = useSearchParams()
@@ -178,7 +137,6 @@ export default function BillingClient() {
 
   const lang: Lang = status?.locale ?? 'fr'
   const t = T[lang]
-  const features = PLAN_FEATURES[lang] ?? PLAN_FEATURES['fr']
 
   async function subscribe(planKey: string) {
     setLoading(planKey)
@@ -192,8 +150,8 @@ export default function BillingClient() {
       const json = await res.json()
       if (!res.ok) throw new Error(json.error)
       window.location.href = json.url
-    } catch (e: any) {
-      setError(e.message)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Erreur')
       setLoading(null)
     }
   }
@@ -206,8 +164,8 @@ export default function BillingClient() {
       const json = await res.json()
       if (!res.ok) throw new Error(json.error)
       window.location.href = json.url
-    } catch (e: any) {
-      setError(e.message)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Erreur')
       setLoading(null)
     }
   }
@@ -217,7 +175,6 @@ export default function BillingClient() {
   const isFounder = currentPlan === 'founder'
   const founderAvailable = (status?.founder_spots_remaining ?? 0) > 0
   const founderSpots = status?.founder_spots_remaining ?? 0
-  const founderTotal = status?.founder_spots_total ?? 20
 
   const endsAt = status?.subscription_ends_at
     ? new Date(status.subscription_ends_at).toLocaleDateString(
@@ -226,8 +183,6 @@ export default function BillingClient() {
       )
     : null
 
-  const activePlanKey = billing === 'annual' ? 'pro_annual' : 'pro'
-
   const activePlanLabel = isFounder
     ? t.active_founder
     : currentPlan === 'pro_annual'
@@ -235,13 +190,15 @@ export default function BillingClient() {
     : t.active_pro
 
   const activePlanPrice = isFounder
-    ? (lang === 'fr' ? '49 $/mois' : lang === 'es' ? '$49/mes' : '$49/mo')
+    ? t.plan_founder_price
     : currentPlan === 'pro_annual'
-    ? (lang === 'fr' ? '790 $/an (65,83 $/mois)' : lang === 'es' ? '$790/año ($65,83/mes)' : '$790/yr ($65.83/mo)')
-    : (lang === 'fr' ? '79 $/mois' : lang === 'es' ? '$79/mes' : '$79/mo')
+    ? t.plan_pro_annual_price
+    : t.plan_pro_monthly_price
+
+  const activePlanKey = billing === 'annual' ? 'pro_annual' : 'pro'
 
   return (
-    <div className="p-6 max-w-4xl space-y-6">
+    <div className="p-6 max-w-2xl space-y-6">
       <div>
         <h1 className="text-xl font-semibold text-gray-900">{t.title}</h1>
         <p className="text-sm text-gray-500 mt-1">{t.subtitle}</p>
@@ -272,7 +229,7 @@ export default function BillingClient() {
         </div>
       )}
 
-      {/* Plan actif */}
+      {/* ── Abonné : carte de gestion ─────────────────────────── */}
       {isPaid && (
         <div className={`rounded-xl border p-5 flex items-start justify-between gap-4 ${
           isFounder ? 'bg-amber-50 border-amber-200' : 'bg-blue-50 border-blue-200'
@@ -308,16 +265,21 @@ export default function BillingClient() {
         </div>
       )}
 
-      {/* Grille des plans */}
+      {/* ── Non abonné : encart compact d'activation ──────────── */}
       {!isPaid && (
-        <div className="space-y-4">
+        <div className="rounded-xl border border-gray-200 p-5 space-y-5">
+          <div>
+            <h2 className="font-semibold text-gray-900">{t.not_subscribed_title}</h2>
+            <p className="text-sm text-gray-500 mt-1">{t.not_subscribed_desc}</p>
+          </div>
+
           {/* Toggle mensuel / annuel */}
           <div className="flex items-center gap-3">
-            <span className="text-sm text-gray-600">{t.billing_label}</span>
+            <span className="text-sm text-gray-500">{t.billing_label}</span>
             <div className="flex rounded-lg border bg-white p-0.5 gap-0.5">
               <button
                 onClick={() => setBilling('monthly')}
-                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${
                   billing === 'monthly' ? 'bg-gray-100 text-gray-900' : 'text-gray-500 hover:text-gray-700'
                 }`}
               >
@@ -325,125 +287,65 @@ export default function BillingClient() {
               </button>
               <button
                 onClick={() => setBilling('annual')}
-                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${
+                className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${
                   billing === 'annual' ? 'bg-gray-100 text-gray-900' : 'text-gray-500 hover:text-gray-700'
                 }`}
               >
                 {t.annual}
-                <span className="text-xs font-semibold text-green-600 bg-green-100 px-1.5 py-0.5 rounded-full">
-                  {t.saving_badge}
-                </span>
               </button>
             </div>
           </div>
 
-          <div className={`grid grid-cols-1 gap-4 ${founderAvailable && billing === 'monthly' ? 'md:grid-cols-2' : 'md:max-w-md'}`}>
-            {/* Carte Fondateur — mensuel seulement (prix fixe à vie, pas d'option annuelle) */}
+          {/* Options compactes */}
+          <div className={`grid gap-3 ${founderAvailable && billing === 'monthly' ? 'grid-cols-2' : 'grid-cols-1 max-w-sm'}`}>
+            {/* Fondateur — mensuel seulement */}
             {founderAvailable && billing === 'monthly' && (
-              <div className="relative bg-gradient-to-b from-amber-50 to-white rounded-xl border-2 border-amber-300 p-6 flex flex-col">
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <span className="bg-amber-400 text-amber-900 text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap">
-                    {t.founder_badge}
+              <div className="border-2 border-amber-300 bg-amber-50 rounded-xl p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-gray-900 flex items-center gap-1.5">
+                    <Crown className="w-3.5 h-3.5 text-amber-500" />
+                    {t.plan_founder}
+                  </span>
+                  <span className="text-xs bg-amber-200 text-amber-800 font-medium px-2 py-0.5 rounded-full">
+                    {founderSpots} {t.plan_founder_spots}
                   </span>
                 </div>
-
-                <div className="mb-4 mt-2">
-                  <div className="text-2xl font-bold text-gray-900">
-                    49 $<span className="text-sm font-normal text-gray-500">
-                      {lang === 'fr' ? '/mois' : lang === 'es' ? '/mes' : '/mo'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-amber-700 font-medium mt-0.5">{t.founder_price_note}</p>
+                <div>
+                  <span className="text-xl font-bold text-gray-900">{t.plan_founder_price}</span>
+                  <p className="text-xs text-amber-700 mt-0.5">{t.plan_founder_note}</p>
                 </div>
-
-                {/* Compteur de places */}
-                <div className="mb-4">
-                  <div className="flex items-center justify-between text-xs text-gray-500 mb-1">
-                    <span>{t.spots_remaining}</span>
-                    <span className="font-semibold text-amber-700">{founderSpots} / {founderTotal}</span>
-                  </div>
-                  <div className="w-full bg-amber-100 rounded-full h-1.5">
-                    <div
-                      className="bg-amber-400 h-1.5 rounded-full transition-all"
-                      style={{ width: `${((founderTotal - founderSpots) / founderTotal) * 100}%` }}
-                    />
-                  </div>
-                  <p className="text-xs text-amber-600 mt-1 font-medium">
-                    {founderSpots <= 5
-                      ? t.spots_almost_full
-                      : `${founderSpots} ${founderSpots === 1 ? t.spots_available_one : t.spots_available_many}`
-                    }
-                  </p>
-                </div>
-
-                <ul className="space-y-2 flex-1 mb-5">
-                  {features.map((f) => (
-                    <li key={f} className="flex items-start gap-2 text-sm text-gray-600">
-                      <CheckCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-
                 <button
                   onClick={() => subscribe('founder')}
                   disabled={!!loading}
-                  className="w-full flex items-center justify-center gap-2 text-sm font-semibold px-4 py-3 rounded-lg bg-amber-400 text-amber-900 hover:bg-amber-500 disabled:opacity-50 transition-colors"
+                  className="w-full text-sm font-semibold px-3 py-2 rounded-lg bg-amber-400 text-amber-900 hover:bg-amber-500 disabled:opacity-50 transition-colors"
                 >
-                  <Crown className="w-4 h-4" />
-                  {loading === 'founder' ? t.loading : t.founder_cta}
+                  {loading === 'founder' ? t.loading : t.cta_founder}
                 </button>
               </div>
             )}
 
-            {/* Carte Pro */}
-            <div className={`relative bg-white rounded-xl border-2 p-6 flex flex-col ${
-              (!founderAvailable || billing === 'annual') ? 'border-blue-400' : 'border-gray-200'
-            }`}>
-              {(!founderAvailable || billing === 'annual') && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <span className="bg-blue-600 text-white text-xs font-bold px-3 py-1 rounded-full">
-                    {t.recommended}
-                  </span>
-                </div>
-              )}
-
-              <div className="mb-4">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-bold text-gray-900">
-                    {billing === 'annual' ? '65,83 $' : '79 $'}
-                  </span>
-                  <span className="text-sm text-gray-500">
-                    {lang === 'fr' ? '/mois' : lang === 'es' ? '/mes' : '/mo'}
-                  </span>
-                </div>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  {billing === 'annual'
-                    ? <span className="text-green-600 font-medium">{t.pro_annual_note}</span>
-                    : t.pro_monthly_note
-                  }
-                </p>
+            {/* Pro */}
+            <div className="border-2 border-blue-300 bg-white rounded-xl p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-gray-900 flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-blue-500" />
+                  {t.plan_pro}
+                </span>
               </div>
-
-              <ul className="space-y-2 flex-1 mb-5">
-                {features.map((f) => (
-                  <li key={f} className="flex items-start gap-2 text-sm text-gray-600">
-                    <CheckCircle className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
-                    {f}
-                  </li>
-                ))}
-              </ul>
-
+              <div>
+                <span className="text-xl font-bold text-gray-900">
+                  {billing === 'annual' ? t.plan_pro_annual_price : t.plan_pro_monthly_price}
+                </span>
+                {billing === 'annual' && (
+                  <p className="text-xs text-green-600 font-medium mt-0.5">{t.plan_pro_annual_note}</p>
+                )}
+              </div>
               <button
                 onClick={() => subscribe(activePlanKey)}
                 disabled={!!loading}
-                className="w-full flex items-center justify-center gap-2 text-sm font-semibold px-4 py-3 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                className="w-full text-sm font-semibold px-3 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition-colors"
               >
-                <Zap className="w-4 h-4" />
-                {loading === activePlanKey
-                  ? t.loading
-                  : billing === 'annual' ? t.pro_cta_annual : t.pro_cta_monthly
-                }
+                {loading === activePlanKey ? t.loading : t.cta_pro}
               </button>
             </div>
           </div>
