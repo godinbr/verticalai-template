@@ -158,21 +158,13 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ template_id: templateId }),
     })
-    if (res.ok) {
-      const { data: updated } = await (async () => {
-        const { createClient } = await import('@/lib/supabase/client')
-        const supabase = createClient()
-        return supabase
-          .from('service_checklist_items')
-          .select('id, label, section_label, is_checked, mechanic_note, sort_order')
-          .eq('service_id', serviceId)
-          .order('sort_order')
-      })()
-      setServices((prev) =>
-        prev.map((s) => s.id !== serviceId ? s : { ...s, service_checklist_items: updated ?? [] })
-      )
-    }
     setApplyingChecklist(false)
+    if (res.ok) {
+      window.location.reload()
+    } else {
+      const json = await res.json().catch(() => ({}))
+      alert(json.error ?? 'Erreur lors de l\'application de la checklist')
+    }
   }
 
   async function markWorkStarted(serviceId: string) {
