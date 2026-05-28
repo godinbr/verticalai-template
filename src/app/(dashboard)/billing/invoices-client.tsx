@@ -128,18 +128,25 @@ export default function InvoicesClient({ invoices: initial, clients, completedSe
     setError(null)
     const supabase = createClient()
 
-    // Obtenir le prochain numéro de facture
+    // Récupérer entrepreneur_id + prochain numéro en parallèle
+    const [{ data: entData }, serviceAppt] = await Promise.all([
+      supabase.from('entrepreneurs').select('id').single(),
+      form.service_id
+        ? supabase.from('services').select('appointment_id').eq('id', form.service_id).single()
+        : Promise.resolve({ data: null }),
+    ])
+
+    const entrepreneurId = entData?.id ?? ''
     const { data: numData } = await supabase.rpc('next_invoice_number', {
-      p_entrepreneur_id: (await supabase.from('entrepreneurs').select('id').single()).data?.id ?? '',
+      p_entrepreneur_id: entrepreneurId,
     })
 
-    const { data: appt_id } = form.service_id
-      ? await supabase.from('services').select('appointment_id').eq('id', form.service_id).single()
-      : { data: null }
+    const appt_id = serviceAppt.data
 
     const { data: created, error: err } = await supabase
       .from('invoices')
       .insert({
+        entrepreneur_id: entrepreneurId,
         client_id: form.client_id,
         service_id: form.service_id || null,
         appointment_id: appt_id?.appointment_id ?? null,
