@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { format } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import ApprovalPanel from './approval-panel'
+import DeleteServiceButton from './delete-button'
 
 export default async function ServiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -44,10 +45,15 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="p-8">
-      <Link href="/services" className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-900 text-sm mb-6">
-        <ArrowLeft className="w-4 h-4" />
-        Retour aux services
-      </Link>
+      <div className="flex items-center justify-between mb-6">
+        <Link href="/services" className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-900 text-sm">
+          <ArrowLeft className="w-4 h-4" />
+          Retour aux services
+        </Link>
+        {currentUser?.role === 'owner' && (
+          <DeleteServiceButton serviceId={service.id} />
+        )}
+      </div>
 
       <div className="grid grid-cols-3 gap-6">
         {/* Info client + checklist */}
