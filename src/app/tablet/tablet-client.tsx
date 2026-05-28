@@ -62,29 +62,48 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
 
   async function toggleItem(serviceId: string, itemId: string, currentChecked: boolean) {
     const supabase = createClient()
+    const newChecked = !currentChecked
 
-    // Optimistic update
+    // Calculer le progress AVANT l'optimistic update (on connaît le nouveau état de cet item)
+    const service = services.find((s) => s.id === serviceId)
+    if (!service) return
+
+    const updatedItems = service.service_checklist_items.map((item) =>
+      item.id !== itemId ? item : { ...item, is_checked: newChecked }
+    )
+    const total = updatedItems.length
+    const checked = updatedItems.filter((i) => i.is_checked).length
+    const percent = total === 0 ? 0 : Math.round((checked / total) * 100)
+
+    // Optimistic update (état UI + progress)
     setServices((prev) =>
       prev.map((s) =>
         s.id !== serviceId ? s : {
           ...s,
+          progress_percent: percent,
+          status: 'in_progress',
           service_checklist_items: s.service_checklist_items.map((item) =>
-            item.id !== itemId ? item : { ...item, is_checked: !currentChecked }
+            item.id !== itemId ? item : { ...item, is_checked: newChecked }
           ),
         }
       )
     )
 
-    await supabase
-      .from('service_checklist_items')
-      .update({
-        is_checked: !currentChecked,
-        checked_at: !currentChecked ? new Date().toISOString() : null,
-        checked_by: !currentChecked ? currentUserId : null,
-      })
-      .eq('id', itemId)
-
-    await updateProgress(supabase, serviceId)
+    // Persister en DB
+    await Promise.all([
+      supabase
+        .from('service_checklist_items')
+        .update({
+          is_checked: newChecked,
+          checked_at: newChecked ? new Date().toISOString() : null,
+          checked_by: newChecked ? currentUserId : null,
+        })
+        .eq('id', itemId),
+      supabase
+        .from('services')
+        .update({ progress_percent: percent, status: 'in_progress' })
+        .eq('id', serviceId),
+    ])
   }
 
   async function saveNote(serviceId: string, itemId: string) {
@@ -108,24 +127,6 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
 
     setEditingNoteId(null)
     setNoteText('')
-  }
-
-  async function updateProgress(supabase: ReturnType<typeof createClient>, serviceId: string) {
-    const service = services.find((s) => s.id === serviceId)
-    if (!service) return
-
-    const total = service.service_checklist_items.length
-    const checked = service.service_checklist_items.filter((i) => i.is_checked).length
-    const percent = total === 0 ? 0 : Math.round((checked / total) * 100)
-
-    await supabase
-      .from('services')
-      .update({ progress_percent: percent, status: 'in_progress' })
-      .eq('id', serviceId)
-
-    setServices((prev) =>
-      prev.map((s) => s.id !== serviceId ? s : { ...s, progress_percent: percent, status: 'in_progress' })
-    )
   }
 
   async function markComplete(serviceId: string) {
