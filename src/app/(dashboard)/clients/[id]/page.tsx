@@ -5,7 +5,8 @@ import { ArrowLeft, Phone, Mail, MessageSquare, Calendar, Star, Wrench, User, Ch
 import { format, formatDistanceToNow } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import ClientForm from '../client-form'
-import type { Client, Survey } from '@/types/database'
+import VehiclesPanel from './vehicles-panel'
+import type { Client, Survey, Vehicle } from '@/types/database'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,6 +34,8 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     { data: surveys },
     { data: communications },
     { data: mechanics },
+    { data: vehicles },
+    { data: entrepreneurData },
   ] = await Promise.all([
     supabase.from('clients').select('*').eq('id', id).single(),
     supabase
@@ -64,6 +67,16 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     supabase
       .from('entrepreneur_users')
       .select('id, first_name, last_name'),
+    supabase
+      .from('vehicles')
+      .select('*')
+      .eq('client_id', id)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('entrepreneurs')
+      .select('id')
+      .single(),
   ])
 
   if (!client) notFound()
@@ -313,6 +326,13 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
             <h2 className="font-semibold text-gray-900 mb-4">Informations</h2>
             <ClientForm client={c} />
           </div>
+
+          {/* Véhicules */}
+          <VehiclesPanel
+            clientId={c.id}
+            entrepreneurId={entrepreneurData?.id ?? ''}
+            initialVehicles={(vehicles ?? []) as Vehicle[]}
+          />
 
           {/* Communications récentes */}
           {(communications?.length ?? 0) > 0 && (

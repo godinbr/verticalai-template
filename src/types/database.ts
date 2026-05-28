@@ -155,6 +155,30 @@ export interface Appointment {
   cancellation_reason: string | null
   created_via: string
   vapi_call_id: string | null
+  // Véhicule — référence + snapshot dénormalisé
+  vehicle_id: string | null
+  vehicle_make: string | null
+  vehicle_model: string | null
+  vehicle_version: string | null
+  vehicle_year: number | null
+  vehicle_license_plate: string | null
+  vehicle_vin: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface Vehicle {
+  id: string
+  entrepreneur_id: string
+  client_id: string
+  make: string
+  model: string | null
+  version: string | null
+  year: number | null
+  license_plate: string | null
+  vin: string | null
+  notes: string | null
+  is_active: boolean
   created_at: string
   updated_at: string
 }

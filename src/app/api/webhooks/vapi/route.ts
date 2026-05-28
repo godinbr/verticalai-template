@@ -536,6 +536,7 @@ async function bookAppointment(
     problem_description?: string
     duration_minutes?: number
     service_type_id?: string
+    vehicle_id?: string
     vehicle_make?: string
     vehicle_model?: string
     vehicle_version?: string
@@ -548,9 +549,14 @@ async function bookAppointment(
   const {
     client_name, client_phone, scheduled_at, problem_description,
     duration_minutes = 60, service_type_id,
-    vehicle_make, vehicle_model, vehicle_version,
-    vehicle_year, vehicle_license_plate, vehicle_vin,
+    vehicle_id: incomingVehicleId,
+    vehicle_make: inMake, vehicle_model: inModel, vehicle_version: inVersion,
+    vehicle_year: inYear, vehicle_license_plate: inPlate, vehicle_vin: inVin,
   } = params
+
+  // Résoudre les champs véhicule selon la source (id existant vs nouveaux champs)
+  let vehicle_make = inMake, vehicle_model = inModel, vehicle_version = inVersion
+  let vehicle_year = inYear, vehicle_license_plate = inPlate, vehicle_vin = inVin
 
   // Détecter type de ligne : mobile → SMS, filaire → appel
   const lineType = await detectLineType(client_phone)
@@ -599,6 +605,59 @@ async function bookAppointment(
     clientId = newClient.id
   }
 
+  // ── Gestion du véhicule ────────────────────────────────────────────────────
+  let resolvedVehicleId: string | null = null
+
+  if (incomingVehicleId) {
+    // Véhicule existant sélectionné par le client — copier les champs en snapshot
+    resolvedVehicleId = incomingVehicleId
+    const { data: veh } = await supabase
+      .from('vehicles').select('make,model,version,year,license_plate,vin')
+      .eq('id', incomingVehicleId).single()
+    if (veh) {
+      vehicle_make = veh.make
+      vehicle_model = veh.model
+      vehicle_version = veh.version
+      vehicle_year = veh.year
+      vehicle_license_plate = veh.license_plate
+      vehicle_vin = veh.vin
+    }
+  } else if (vehicle_make) {
+    // Nouveau véhicule mentionné — chercher par plaque ou créer
+    let existingId: string | null = null
+    if (vehicle_license_plate) {
+      const { data: byPlate } = await supabase.from('vehicles').select('id')
+        .eq('client_id', clientId)
+        .eq('license_plate', vehicle_license_plate.toUpperCase())
+        .maybeSingle()
+      if (byPlate) existingId = byPlate.id
+    }
+
+    if (existingId) {
+      resolvedVehicleId = existingId
+      await supabase.from('vehicles').update({
+        make: vehicle_make,
+        model: vehicle_model ?? null,
+        version: vehicle_version ?? null,
+        year: vehicle_year ?? null,
+        vin: vehicle_vin ?? null,
+      }).eq('id', existingId)
+    } else {
+      const { data: newVeh } = await supabase.from('vehicles').insert({
+        entrepreneur_id: entrepreneurId,
+        client_id: clientId,
+        make: vehicle_make,
+        model: vehicle_model ?? null,
+        version: vehicle_version ?? null,
+        year: vehicle_year ?? null,
+        license_plate: vehicle_license_plate ? vehicle_license_plate.toUpperCase() : null,
+        vin: vehicle_vin ?? null,
+      }).select('id').single()
+      if (newVeh) resolvedVehicleId = newVeh.id
+    }
+  }
+  // ──────────────────────────────────────────────────────────────────────────
+
   // Créer le rendez-vous
   const { data: appointment, error: apptError } = await supabase
     .from('appointments')
@@ -612,6 +671,7 @@ async function bookAppointment(
       created_via: 'ai_call',
       vapi_call_id: call.id,
       status: 'scheduled',
+      vehicle_id: resolvedVehicleId,
       vehicle_make: vehicle_make ?? null,
       vehicle_model: vehicle_model ?? null,
       vehicle_version: vehicle_version ?? null,
@@ -677,12 +737,26 @@ async function lookupClient(
 
   if (!client) return { found: false }
 
+  // Récupérer les véhicules actifs du client
+  const { data: vehicles } = await supabase
+    .from('vehicles')
+    .select('id, make, model, version, year, license_plate')
+    .eq('client_id', client.id)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false })
+
   return {
     found: true,
     client_id: client.id,
     name: `${client.first_name} ${client.last_name}`,
     preferred_language: client.preferred_language,
     notes: client.notes,
+    vehicles: (vehicles ?? []).map((v) => ({
+      vehicle_id: v.id,
+      label: [v.make, v.model, v.version, v.year ? `(${v.year})` : null]
+        .filter(Boolean).join(' '),
+      license_plate: v.license_plate ?? null,
+    })),
   }
 }
 

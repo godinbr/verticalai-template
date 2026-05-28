@@ -138,13 +138,21 @@ Vous avez déjà le numéro depuis lequel le client appelle : {{customer.number}
 - "Pouvez-vous me décrire brièvement votre besoin ?"
 
 ÉTAPE 3b — Informations sur le véhicule
-Posez ces questions UNE À LA FOIS, dans cet ordre. Ces informations sont facultatives — si le client ne sait pas ou hésite, passez à la suivante sans insister.
+
+CAS A — Le client est connu et a des véhicules dans son dossier (champ `vehicles` retourné par lookupClient non vide) :
+- Listez ses véhicules et demandez lequel il amène : "Je vois que vous avez [label du véhicule 1] et [label du véhicule 2]. Lequel amenez-vous ?"
+- Si un seul véhicule : "Je vois que vous avez un [label]. C'est bien ce véhicule ?"
+- Si le client confirme un véhicule existant : notez son `vehicle_id` et passez à l'étape 4. Ne posez aucune autre question sur le véhicule.
+- Si le client dit que c'est un autre véhicule : passez au CAS B.
+
+CAS B — Nouveau véhicule (client inconnu ou véhicule non enregistré) :
+Posez ces questions UNE À LA FOIS. Ces informations sont facultatives — si le client ne sait pas, passez à la suivante sans insister.
 1. "Quelle est la marque et le modèle de votre véhicule ?"
-   Exemples de réponses attendues : Jeep Cherokee, Ford Escape, Toyota RAV4, Chevrolet Equinox, Honda CR-V, Hyundai Tucson, Kia Sportage, Nissan Qashqai, Subaru Outback, Dodge Ram.
-   Si la réponse est ambiguë, confirmez : "C'est bien un [Marque] [Modèle] ?"
+   Exemples attendus : Jeep Cherokee, Ford Escape, Toyota RAV4, Chevrolet Equinox, Honda CR-V, Hyundai Tucson, Kia Sportage, Nissan Qashqai, Subaru Outback, Dodge Ram.
+   Si ambigu, confirmez : "C'est bien un [Marque] [Modèle] ?"
 2. "Quelle est l'année de votre véhicule ?" (ex: 2018, 2021)
 3. "Quel est votre numéro de plaque d'immatriculation ?" (ex: ABC 123)
-4. "Avez-vous le numéro de châssis VIN sous la main ?" — Ne posez cette question QUE si le client a mentionné une commande de pièces ou une réparation spécifique. Si le client ne l'a pas, dites simplement : "Pas de problème, on pourra le trouver à l'atelier."
+4. "Avez-vous le numéro de châssis VIN sous la main ?" — Ne posez cette question QUE si le client a mentionné une commande de pièces ou une réparation spécifique. Si le client ne l'a pas : "Pas de problème, on pourra le trouver à l'atelier."
 
 ÉTAPE 4 — Disponibilités
 - Avant d'appeler getAvailableSlots, demandez : "Avez-vous une préférence de jour ou de moment dans la journée ?"
@@ -169,12 +177,8 @@ Une fois que le client a accepté un créneau, appelez immédiatement bookAppoin
 - client_phone : {{customer.number}} — SAUF si le client a fourni un autre numéro à l'étape 2, auquel cas utilisez celui-là
 - scheduled_at : le champ "scheduled_at" EXACT du créneau accepté (ex : "2026-06-03T18:00:00.000Z") — JAMAIS reconstruit manuellement
 - problem_description : le besoin décrit à l'étape 3
-- vehicle_make : la marque du véhicule (si obtenue à l'étape 3b)
-- vehicle_model : le modèle du véhicule (si obtenu à l'étape 3b)
-- vehicle_version : la version/motorisation (si obtenue, ex: "1.6 HDi")
-- vehicle_year : l'année de mise en circulation (si obtenue)
-- vehicle_license_plate : la plaque d'immatriculation (si obtenue)
-- vehicle_vin : le numéro de châssis VIN (si obtenu)
+- vehicle_id : l'ID du véhicule si le client a choisi un véhicule existant (CAS A de l'étape 3b)
+- vehicle_make / vehicle_model / vehicle_version / vehicle_year / vehicle_license_plate / vehicle_vin : uniquement si c'est un nouveau véhicule (CAS B)
 
 N'attendez pas — appelez bookAppointment dès l'acceptation du créneau.
 Récapitulez à voix haute : nom, date et heure en format lisible.
@@ -340,9 +344,13 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
                   type: 'string',
                   description: 'Identifiant du type de service sélectionné (optionnel)',
                 },
+                vehicle_id: {
+                  type: 'string',
+                  description: 'ID du véhicule existant retourné par lookupClient — à utiliser si le client a choisi un de ses véhicules enregistrés. Exclut les champs vehicle_make/model/etc.',
+                },
                 vehicle_make: {
                   type: 'string',
-                  description: 'Marque du véhicule (ex: Toyota, Honda, Peugeot)',
+                  description: 'Marque du véhicule (ex: Toyota, Honda, Peugeot) — uniquement si vehicle_id absent',
                 },
                 vehicle_model: {
                   type: 'string',
