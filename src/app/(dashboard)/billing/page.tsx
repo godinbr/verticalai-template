@@ -41,7 +41,7 @@ export default async function BillingPage() {
       .limit(100),
     supabase
       .from('entrepreneurs')
-      .select('id, business_name, address, city, phone, logo_url, tps_number, tvq_number')
+      .select('id, business_name, address, city, phone, logo_url, tps_number, tvq_number, enabled_payment_methods')
       .single(),
   ])
 

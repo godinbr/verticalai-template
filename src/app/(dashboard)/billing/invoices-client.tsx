@@ -15,7 +15,7 @@ import { fr } from 'date-fns/locale'
 
 interface Client { id: string; first_name: string; last_name: string; email: string | null; phone: string | null }
 interface LineItem { label: string; qty: number; unit_price: number; total: number }
-interface EntrepreneurInfo { id: string; business_name: string | null; address: string | null; city: string | null; phone: string | null; logo_url: string | null; tps_number: string | null; tvq_number: string | null }
+interface EntrepreneurInfo { id: string; business_name: string | null; address: string | null; city: string | null; phone: string | null; logo_url: string | null; tps_number: string | null; tvq_number: string | null; enabled_payment_methods: string[] | null }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Invoice = any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -343,7 +343,14 @@ export default function InvoicesClient({ invoices: initial, clients, completedSe
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filtered.map((inv: Invoice) => (
-                <InvoiceRow key={inv.id} invoice={inv} clients={clients} onUpdate={updateInvoice} onDelete={deleteInvoice} />
+                <InvoiceRow
+                  key={inv.id}
+                  invoice={inv}
+                  clients={clients}
+                  enabledMethods={entrepreneur?.enabled_payment_methods ?? null}
+                  onUpdate={updateInvoice}
+                  onDelete={deleteInvoice}
+                />
               ))}
             </tbody>
           </table>
@@ -355,14 +362,16 @@ export default function InvoicesClient({ invoices: initial, clients, completedSe
 
 // ─── Ligne de facture ─────────────────────────────────────────────────────────
 
-function InvoiceRow({ invoice: inv, onUpdate, onDelete }: {
+function InvoiceRow({ invoice: inv, enabledMethods, onUpdate, onDelete }: {
   invoice: Invoice; clients: Client[]
+  enabledMethods: string[] | null
   onUpdate: (id: string, changes: Partial<Invoice>) => void
   onDelete: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
   const [showPaymentForm, setShowPaymentForm] = useState(false)
-  const [payForm, setPayForm] = useState({ amount: '', method: 'cash', reference: '', notes: '', paid_at: new Date().toISOString().slice(0, 10) })
+  const defaultMethod = enabledMethods?.find(m => m !== 'stripe') ?? enabledMethods?.[0] ?? 'cash'
+  const [payForm, setPayForm] = useState({ amount: '', method: defaultMethod, reference: '', notes: '', paid_at: new Date().toISOString().slice(0, 10) })
   const [savingPay, setSavingPay] = useState(false)
   const [payError, setPayError] = useState<string | null>(null)
   const [generatingLink, setGeneratingLink] = useState(false)
@@ -556,7 +565,7 @@ function InvoiceRow({ invoice: inv, onUpdate, onDelete }: {
                     <div>
                       <label className="block text-xs font-medium text-gray-600 mb-1">Méthode de paiement *</label>
                       <div className="grid grid-cols-3 gap-2">
-                        {PAYMENT_METHODS.map(({ value, label }) => (
+                        {PAYMENT_METHODS.filter(m => !enabledMethods || enabledMethods.includes(m.value)).map(({ value, label }) => (
                           <label key={value} className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 cursor-pointer text-xs transition-colors ${payForm.method === value ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
                             <input type="radio" name="method" value={value} checked={payForm.method === value} onChange={() => setPayForm(f => ({ ...f, method: value }))} className="hidden" />
                             {label}
@@ -616,14 +625,16 @@ function InvoiceRow({ invoice: inv, onUpdate, onDelete }: {
                       Enregistrer un paiement
                     </button>
                   )}
-                  <button
-                    onClick={generatePaymentLink}
-                    disabled={generatingLink}
-                    className="inline-flex items-center gap-1.5 text-xs bg-purple-600 text-white px-3 py-1.5 rounded-lg hover:bg-purple-700 disabled:opacity-50 font-medium"
-                  >
-                    <Link className="w-3.5 h-3.5" />
-                    {generatingLink ? 'Génération…' : inv.stripe_payment_link_url ? 'Nouveau lien Stripe' : 'Lien de paiement Stripe'}
-                  </button>
+                  {(!enabledMethods || enabledMethods.includes('stripe')) && (
+                    <button
+                      onClick={generatePaymentLink}
+                      disabled={generatingLink}
+                      className="inline-flex items-center gap-1.5 text-xs bg-purple-600 text-white px-3 py-1.5 rounded-lg hover:bg-purple-700 disabled:opacity-50 font-medium"
+                    >
+                      <Link className="w-3.5 h-3.5" />
+                      {generatingLink ? 'Génération…' : inv.stripe_payment_link_url ? 'Nouveau lien Stripe' : 'Lien de paiement Stripe'}
+                    </button>
+                  )}
                   {inv.status === 'draft' && (
                     <button onClick={() => markStatus('sent')} className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 font-medium">
                       Marquer comme envoyée

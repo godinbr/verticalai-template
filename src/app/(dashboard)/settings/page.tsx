@@ -31,6 +31,20 @@ export default function SettingsGeneralPage() {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
+  // Méthodes de paiement
+  const ALL_PAYMENT_METHODS = [
+    { value: 'cash',             label: 'Comptant' },
+    { value: 'debit',            label: 'Carte de débit / Interac (terminal)' },
+    { value: 'credit_card',      label: 'Carte de crédit (terminal)' },
+    { value: 'interac_transfer', label: 'Virement Interac par courriel' },
+    { value: 'bank_transfer',    label: 'Virement bancaire' },
+    { value: 'check',            label: 'Chèque' },
+    { value: 'stripe',           label: 'Paiement en ligne (lien Stripe)' },
+  ]
+  const [enabledMethods, setEnabledMethods] = useState<string[]>(
+    ALL_PAYMENT_METHODS.map(m => m.value)
+  )
+
   // Logo
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [uploadingLogo, setUploadingLogo] = useState(false)
@@ -56,6 +70,9 @@ export default function SettingsGeneralPage() {
           tps_number: data.tps_number ?? '',
           tvq_number: data.tvq_number ?? '',
         })
+        if (data.enabled_payment_methods?.length) {
+          setEnabledMethods(data.enabled_payment_methods)
+        }
       }
     })
   }, [])
@@ -133,11 +150,20 @@ export default function SettingsGeneralPage() {
     router.refresh()
   }
 
+  function toggleMethod(value: string) {
+    setEnabledMethods(prev =>
+      prev.includes(value) ? prev.filter(m => m !== value) : [...prev, value]
+    )
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
     const supabase = createClient()
-    await supabase.from('entrepreneurs').update(form).eq('id', entrepreneur!.id)
+    await supabase
+      .from('entrepreneurs')
+      .update({ ...form, enabled_payment_methods: enabledMethods })
+      .eq('id', entrepreneur!.id)
     setSaving(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 3000)
@@ -312,6 +338,39 @@ export default function SettingsGeneralPage() {
           <p className="text-xs text-gray-400 mt-1">
             {t.settings.fields.googleReviewHint}
           </p>
+        </div>
+
+        {/* ─── Méthodes de paiement ────────────────────────── */}
+        <div className="border-t pt-5 space-y-4">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-800 mb-0.5">Méthodes de paiement acceptées</h3>
+            <p className="text-xs text-gray-400">Seules les méthodes cochées apparaîtront lors de l&apos;enregistrement d&apos;un paiement sur une facture.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {ALL_PAYMENT_METHODS.map(({ value, label }) => (
+              <label
+                key={value}
+                className={`flex items-center gap-3 px-4 py-3 rounded-lg border-2 cursor-pointer transition-colors ${
+                  enabledMethods.includes(value)
+                    ? 'border-blue-500 bg-blue-50'
+                    : 'border-gray-200 hover:border-gray-300 bg-white'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={enabledMethods.includes(value)}
+                  onChange={() => toggleMethod(value)}
+                  className="w-4 h-4 accent-blue-600"
+                />
+                <span className={`text-sm ${enabledMethods.includes(value) ? 'text-blue-800 font-medium' : 'text-gray-600'}`}>
+                  {label}
+                </span>
+              </label>
+            ))}
+          </div>
+          {enabledMethods.length === 0 && (
+            <p className="text-xs text-amber-600">⚠️ Aucune méthode sélectionnée — les clients ne pourront pas payer leurs factures.</p>
+          )}
         </div>
 
         {/* ─── Informations fiscales ─────────────────────────── */}
