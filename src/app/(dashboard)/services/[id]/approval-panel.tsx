@@ -51,7 +51,7 @@ export default function ApprovalPanel({ service, client, isOwner }: Props) {
 
       const { data: entrepreneur } = await supabase
         .from('entrepreneurs')
-        .select('id')
+        .select('id, tps_number, tvq_number')
         .single()
 
       if (entrepreneur && client) {
@@ -78,8 +78,56 @@ export default function ApprovalPanel({ service, client, isOwner }: Props) {
         }
       }
 
-      // Planifier sondage de satisfaction après la remise
-      // (sera déclenché quand le statut passera à 'returned')
+      // ── Créer automatiquement une facture brouillon ──────────────────────────
+      if (entrepreneur) {
+        // Vérifier qu'une facture n'existe pas déjà pour ce service
+        const { data: existingInvoice } = await supabase
+          .from('invoices')
+          .select('id')
+          .eq('service_id', service.id as string)
+          .maybeSingle()
+
+        if (!existingInvoice) {
+          const amount = parseFloat(quoteAmount || '0')
+          const subtotal = amount
+
+          // Déduire le nom du service depuis le RDV lié
+          const appt = service.appointments as Record<string, unknown> | null
+          const serviceType = appt?.service_types as { name_fr?: string } | null
+          const serviceName =
+            serviceType?.name_fr ??
+            (appt?.problem_description as string | null) ??
+            'Service'
+
+          const TAX_RATE = 0.14975
+          const taxAmount = Math.round(subtotal * TAX_RATE * 100) / 100
+          const total = subtotal + taxAmount
+
+          const { data: numData } = await supabase.rpc('next_invoice_number', {
+            p_entrepreneur_id: entrepreneur.id,
+          })
+
+          await supabase.from('invoices').insert({
+            entrepreneur_id: entrepreneur.id,
+            client_id: service.client_id as string,
+            service_id: service.id as string,
+            invoice_number: numData ?? `${new Date().getFullYear()}-???`,
+            status: 'draft',
+            issued_at: new Date().toISOString().slice(0, 10),
+            line_items: subtotal > 0
+              ? [{ label: serviceName, qty: 1, unit_price: subtotal, total: subtotal }]
+              : [],
+            subtotal,
+            tax_rate: TAX_RATE,
+            tax_amount: taxAmount,
+            total,
+            amount_paid: 0,
+            tps_number: (entrepreneur as Record<string, unknown>).tps_number as string ?? null,
+            tvq_number: (entrepreneur as Record<string, unknown>).tvq_number as string ?? null,
+          })
+        }
+      }
+      // ────────────────────────────────────────────────────────────────────────
 
       router.refresh()
     } catch (err) {

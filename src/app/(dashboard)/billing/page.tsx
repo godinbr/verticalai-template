@@ -34,7 +34,8 @@ export default async function BillingPage() {
       .select(`
         id, status, final_amount, quote_amount, bay_label, work_completed_at,
         appointments(id, scheduled_at, problem_description, service_types(name_fr, code)),
-        clients(id, first_name, last_name)
+        clients(id, first_name, last_name),
+        invoices(id)
       `)
       .in('status', ['client_notified', 'returned', 'survey_sent', 'completed'])
       .order('work_completed_at', { ascending: false })

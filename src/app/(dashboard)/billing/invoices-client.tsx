@@ -96,6 +96,11 @@ export default function InvoicesClient({ invoices: initial, clients, completedSe
     }))
   }
 
+  function serviceHasInvoice(svc: CompletedService): boolean {
+    const invs = svc.invoices
+    return Array.isArray(invs) ? invs.length > 0 : !!invs
+  }
+
   function prefillFromService(serviceId: string) {
     const svc = completedServices.find((s: CompletedService) => s.id === serviceId)
     if (!svc) return
@@ -234,9 +239,19 @@ export default function InvoicesClient({ invoices: initial, clients, completedSe
                   const appt = Array.isArray(svc.appointments) ? svc.appointments[0] : svc.appointments
                   const name = appt?.service_types?.name_fr ?? appt?.problem_description ?? 'Service'
                   const date = svc.work_completed_at ? format(new Date(svc.work_completed_at), 'd MMM yyyy', { locale: fr }) : ''
-                  return <option key={svc.id} value={svc.id}>{c?.last_name}, {c?.first_name} — {name}{date ? ` (${date})` : ''}</option>
+                  const alreadyInvoiced = serviceHasInvoice(svc)
+                  return (
+                    <option key={svc.id} value={svc.id}>
+                      {alreadyInvoiced ? '✓ ' : ''}{c?.last_name}, {c?.first_name} — {name}{date ? ` (${date})` : ''}{alreadyInvoiced ? ' — DÉJÀ FACTURÉ' : ''}
+                    </option>
+                  )
                 })}
               </select>
+              {form.service_id && serviceHasInvoice(completedServices.find((s: CompletedService) => s.id === form.service_id)) && (
+                <p className="mt-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  ⚠️ Ce service a déjà une facture. Vous pouvez continuer pour en créer une autre, ou retrouver la facture existante dans la liste.
+                </p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
