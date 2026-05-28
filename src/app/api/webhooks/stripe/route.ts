@@ -29,10 +29,52 @@ export async function POST(request: NextRequest) {
 
   try {
     switch (event.type) {
-      // Paiement initial réussi → activer le plan
+      // Paiement réussi — abonnement OU facture client
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session
+        const type = session.metadata?.type
         const entrepreneurId = session.metadata?.entrepreneur_id
+
+        // ── Paiement de facture client ────────────────────────────────────────
+        if (type === 'invoice_payment') {
+          const invoiceId = session.metadata?.invoice_id
+          if (!invoiceId || !entrepreneurId) break
+
+          const amountPaid = (session.amount_total ?? 0) / 100 // cents → $
+
+          // Récupérer la facture pour connaître le total et l'amount_paid actuel
+          const { data: inv } = await supabase
+            .from('invoices')
+            .select('total, amount_paid')
+            .eq('id', invoiceId)
+            .single()
+
+          if (inv) {
+            const newAmountPaid = Number(inv.amount_paid) + amountPaid
+            const newStatus = newAmountPaid >= Number(inv.total) ? 'paid' : 'partial'
+
+            await Promise.all([
+              supabase.from('invoices').update({
+                amount_paid: newAmountPaid,
+                status: newStatus,
+                paid_at: newStatus === 'paid' ? new Date().toISOString() : null,
+              }).eq('id', invoiceId),
+
+              supabase.from('invoice_payments').insert({
+                invoice_id: invoiceId,
+                entrepreneur_id: entrepreneurId,
+                amount: amountPaid,
+                method: 'stripe',
+                stripe_checkout_session_id: session.id,
+                paid_at: new Date().toISOString(),
+              }),
+            ])
+            console.log(`[stripe/webhook] Paiement facture ${invoiceId}: ${amountPaid}$ → ${newStatus}`)
+          }
+          break
+        }
+
+        // ── Activation d'abonnement ───────────────────────────────────────────
         const planKey = session.metadata?.plan_key ?? 'pro'
         if (!entrepreneurId) break
 

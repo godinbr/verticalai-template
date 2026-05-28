@@ -25,6 +25,8 @@ export default function SettingsGeneralPage() {
     locale: 'fr',
     agent_language: 'fr',
     google_review_url: '',
+    tps_number: '',
+    tvq_number: '',
   })
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -51,6 +53,8 @@ export default function SettingsGeneralPage() {
           locale: data.locale ?? 'fr',
           agent_language: data.agent_language ?? data.locale ?? 'fr',
           google_review_url: data.google_review_url ?? '',
+          tps_number: data.tps_number ?? '',
+          tvq_number: data.tvq_number ?? '',
         })
       }
     })
@@ -308,6 +312,38 @@ export default function SettingsGeneralPage() {
           <p className="text-xs text-gray-400 mt-1">
             {t.settings.fields.googleReviewHint}
           </p>
+        </div>
+
+        {/* ─── Informations fiscales ─────────────────────────── */}
+        <div className="border-t pt-5 space-y-4">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-800 mb-0.5">Informations fiscales</h3>
+            <p className="text-xs text-gray-400">Ces numéros apparaîtront sur vos factures clients, à côté des montants de taxes.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className={labelClass}>Numéro TPS (fédéral)</label>
+              <input
+                name="tps_number"
+                value={form.tps_number}
+                onChange={handleChange}
+                className={inputClass}
+                placeholder="Ex : 123456789 RT0001"
+              />
+              <p className="text-xs text-gray-400 mt-1">Taxe sur les produits et services — 5 %</p>
+            </div>
+            <div>
+              <label className={labelClass}>Numéro TVQ (provincial)</label>
+              <input
+                name="tvq_number"
+                value={form.tvq_number}
+                onChange={handleChange}
+                className={inputClass}
+                placeholder="Ex : 1234567890 TQ0001"
+              />
+              <p className="text-xs text-gray-400 mt-1">Taxe de vente du Québec — 9,975 %</p>
+            </div>
+          </div>
         </div>
 
         <div className="flex items-center gap-3">
