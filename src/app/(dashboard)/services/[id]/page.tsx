@@ -61,7 +61,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                 <p className="text-gray-500 mt-1">
                   {(appt?.problem_description as string) ?? 'Service'}
                 </p>
-                {appt?.scheduled_at && (
+                {(appt?.scheduled_at as string) && (
                   <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
                     <Clock className="w-3 h-3" />
                     {format(new Date(appt.scheduled_at as string), "d MMMM yyyy 'à' HH:mm", { locale: fr })}
@@ -107,7 +107,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                         <span className={`text-sm ${item.is_checked ? 'text-gray-400 line-through' : 'text-gray-900'}`}>
                           {item.label as string}
                         </span>
-                        {item.mechanic_note && (
+                        {(item.mechanic_note as string) && (
                           <p className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded px-2 py-1 mt-1 italic">
                             "{item.mechanic_note as string}"
                           </p>

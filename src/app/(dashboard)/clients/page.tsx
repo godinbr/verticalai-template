@@ -84,7 +84,7 @@ export default async function ClientsPage({
 
   // Map clientId → prochain RDV (le premier dans l'ordre chronologique)
   const nextApptMap = new Map<string, NextAppt>()
-  for (const appt of (allNextAppts ?? []) as NextAppt[]) {
+  for (const appt of (allNextAppts ?? []) as unknown as NextAppt[]) {
     if (!nextApptMap.has(appt.client_id)) {
       nextApptMap.set(appt.client_id, appt)
     }

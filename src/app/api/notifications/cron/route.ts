@@ -182,5 +182,5 @@ interface ScheduledNotificationWithRelations {
   channel: 'call' | 'sms' | 'email'
   scheduled_at: string
   clients: unknown
-  appointments: unknown
+  appointments: { service_types?: unknown } | null
 }

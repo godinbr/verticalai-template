@@ -87,7 +87,7 @@ function ServiceCard({ service, highlight = false }: { service: Record<string, u
         <div className="text-sm text-gray-500 mt-0.5 truncate">
           {(service.problem_description as string) ?? 'Service'}
         </div>
-        {service.mechanic_name && (
+        {(service.mechanic_name as string) && (
           <div className="text-xs text-gray-400 mt-1">Mécanicien : {service.mechanic_name as string}</div>
         )}
       </div>

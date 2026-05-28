@@ -32,6 +32,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     { data: appointments },
     { data: surveys },
     { data: communications },
+    { data: mechanics },
   ] = await Promise.all([
     supabase.from('clients').select('*').eq('id', id).single(),
     supabase
@@ -40,15 +41,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         id, scheduled_at, duration_minutes, status, problem_description, created_via,
         assigned_user_id,
         service_types(name_fr, code),
-        appointment_service_types(
-          sort_order,
-          service_types(name_fr, code)
-        ),
+        appointment_service_types(sort_order, service_types(name_fr, code)),
         services(
           id, status, progress_percent, bay_label, work_started_at, work_completed_at,
           mechanic_summary, assigned_user_id,
-          assigned_user:assigned_user_id(first_name, last_name),
-          service_checklist_items(id, is_checked, label)
+          service_checklist_items(id, is_checked)
         )
       `)
       .eq('client_id', id)
@@ -64,6 +61,9 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
       .eq('client_id', id)
       .order('created_at', { ascending: false })
       .limit(20),
+    supabase
+      .from('entrepreneur_users')
+      .select('id, first_name, last_name'),
   ])
 
   if (!client) notFound()
@@ -177,8 +177,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                   const items = service?.service_checklist_items ?? []
                   const checkedItems = items.filter((i: { is_checked: boolean }) => i.is_checked).length
 
-                  // Mécanicien
-                  const mechanic = service?.assigned_user
+                  // Mécanicien (lookup dans la liste séparée)
+                  const mechanicUserId = service?.assigned_user_id ?? appt.assigned_user_id ?? null
+                  const mechanic = mechanicUserId
+                    ? (mechanics ?? []).find((m: { id: string; first_name: string; last_name: string }) => m.id === mechanicUserId)
+                    : null
                   const mechanicName = mechanic
                     ? `${mechanic.first_name} ${mechanic.last_name}`
                     : null

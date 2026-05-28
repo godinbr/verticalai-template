@@ -5,7 +5,7 @@ import Stripe from 'stripe'
 // les vrais appels API échoueront correctement si la clé est absente au runtime.
 export const stripe = new Stripe(
   process.env.STRIPE_SECRET_KEY ?? 'sk_not_configured',
-  { apiVersion: '2025-04-30.basil' }
+  { apiVersion: '2026-04-22.dahlia' }
 )
 
 export const FOUNDER_MAX_SPOTS = parseInt(process.env.FOUNDER_MAX_SPOTS ?? '20')
