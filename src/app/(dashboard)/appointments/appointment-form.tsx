@@ -43,28 +43,33 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes,
 
   const [form, setForm] = useState({
     client_id: '',
-    service_type_id: '',
     assigned_user_id: '',
     scheduled_at: '',
     duration_minutes: 60,
     problem_description: '',
     notes: '',
   })
+  // Multi-sélection de types de services
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) {
-    const { name, value } = e.target
-    setForm((prev) => {
-      const updated = { ...prev, [name]: value }
-      // Auto-remplir la durée selon le type de service sélectionné
-      if (name === 'service_type_id' && value) {
-        const st = serviceTypes.find((s) => s.id === value)
-        if (st) updated.duration_minutes = st.estimated_duration
-      }
-      return updated
+    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
+  }
+
+  function toggleService(id: string) {
+    setSelectedServiceIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      // Recalculer la durée cumulée
+      const total = next.reduce((sum, sid) => {
+        const st = serviceTypes.find((s) => s.id === sid)
+        return sum + (st?.estimated_duration ?? 0)
+      }, 0)
+      setForm((f) => ({ ...f, duration_minutes: total > 0 ? total : 60 }))
+      return next
     })
   }
 
@@ -74,7 +79,6 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes,
     setError(null)
 
     try {
-      // Valider la date avant la conversion
       if (!form.scheduled_at) {
         setError('Veuillez sélectionner une date et une heure.')
         setSaving(false)
@@ -96,25 +100,43 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes,
       }
 
       const scheduledAtISO = parsed.toISOString()
+      const primaryServiceId = selectedServiceIds[0] ?? null
 
       const supabase = createClient()
-      const { error: dbError } = await supabase.from('appointments').insert({
-        entrepreneur_id: entrepreneurId,
-        client_id: form.client_id,
-        service_type_id: form.service_type_id || null,
-        assigned_user_id: form.assigned_user_id || null,
-        scheduled_at: scheduledAtISO,
-        duration_minutes: Number(form.duration_minutes),
-        problem_description: form.problem_description || null,
-        notes: form.notes || null,
-        created_via: 'manual',
-        status: 'scheduled',
-      })
 
-      if (dbError) {
-        setError(dbError.message)
+      // 1. Créer le rendez-vous
+      const { data: appt, error: dbError } = await supabase
+        .from('appointments')
+        .insert({
+          entrepreneur_id: entrepreneurId,
+          client_id: form.client_id,
+          service_type_id: primaryServiceId,     // premier service = référence principale
+          assigned_user_id: form.assigned_user_id || null,
+          scheduled_at: scheduledAtISO,
+          duration_minutes: Number(form.duration_minutes),
+          problem_description: form.problem_description || null,
+          notes: form.notes || null,
+          created_via: 'manual',
+          status: 'scheduled',
+        })
+        .select('id')
+        .single()
+
+      if (dbError || !appt) {
+        setError(dbError?.message ?? 'Erreur lors de la création du rendez-vous.')
         setSaving(false)
         return
+      }
+
+      // 2. Insérer les types de services sélectionnés dans la table de liaison
+      if (selectedServiceIds.length > 0) {
+        await supabase.from('appointment_service_types').insert(
+          selectedServiceIds.map((sid, idx) => ({
+            appointment_id: appt.id,
+            service_type_id: sid,
+            sort_order: idx,
+          }))
+        )
       }
 
       router.push('/appointments')
@@ -180,37 +202,60 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes,
         />
       </div>
 
-      {/* Service + Durée */}
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass}>Type de service</label>
-          <select
-            name="service_type_id"
-            value={form.service_type_id}
-            onChange={handleChange}
-            className={inputClass}
-          >
-            <option value="">— Optionnel —</option>
-            {serviceTypes.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name_fr} ({s.estimated_duration} min)
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className={labelClass}>Durée (minutes)</label>
-          <input
-            name="duration_minutes"
-            type="number"
-            min={15}
-            step={15}
-            value={form.duration_minutes}
-            onChange={handleChange}
-            required
-            className={inputClass}
-          />
-        </div>
+      {/* Types de services — multi-sélection */}
+      <div>
+        <label className={labelClass}>
+          Services demandés
+          <span className="text-gray-400 font-normal ml-1">(sélectionner un ou plusieurs)</span>
+        </label>
+        {serviceTypes.length === 0 ? (
+          <p className="text-sm text-gray-400 italic">Aucun type de service configuré.</p>
+        ) : (
+          <div className="border border-gray-300 rounded-lg divide-y overflow-hidden">
+            {serviceTypes.map((s) => {
+              const checked = selectedServiceIds.includes(s.id)
+              return (
+                <label
+                  key={s.id}
+                  className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors ${
+                    checked ? 'bg-blue-50' : 'hover:bg-gray-50'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleService(s.id)}
+                    className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span className="flex-1 text-sm text-gray-800">{s.name_fr}</span>
+                  <span className="text-xs text-gray-400">{s.estimated_duration} min</span>
+                </label>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Durée totale */}
+      <div>
+        <label className={labelClass}>
+          Durée totale (minutes)
+          {selectedServiceIds.length > 1 && (
+            <span className="text-xs text-blue-600 font-normal ml-2">
+              (calculée automatiquement)
+            </span>
+          )}
+        </label>
+        <input
+          name="duration_minutes"
+          type="number"
+          min={15}
+          step={15}
+          value={form.duration_minutes}
+          onChange={handleChange}
+          required
+          className={inputClass}
+        />
       </div>
 
       {/* Assignation mécanicien (optionnel) */}

@@ -204,11 +204,20 @@ export interface ChecklistTemplateItem {
   created_at: string
 }
 
+export interface AppointmentServiceType {
+  id: string
+  appointment_id: string
+  service_type_id: string
+  sort_order: number
+  created_at: string
+}
+
 export interface ServiceChecklistItem {
   id: string
   service_id: string
   template_item_id: string | null
   label: string
+  section_label: string | null
   is_checked: boolean
   mechanic_note: string | null
   checked_at: string | null

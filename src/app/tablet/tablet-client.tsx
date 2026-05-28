@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import React, { useState, useTransition } from 'react'
 import { CheckCircle2, Circle, ChevronDown, ChevronUp, Clock, User, AlertCircle, CalendarDays } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { format, isToday, isTomorrow } from 'date-fns'
@@ -10,6 +10,7 @@ import type { UserRole } from '@/types/database'
 interface ChecklistItem {
   id: string
   label: string
+  section_label: string | null
   is_checked: boolean
   mechanic_note: string | null
   sort_order: number
@@ -330,10 +331,27 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {[...activeService.service_checklist_items]
-                      .sort((a, b) => a.sort_order - b.sort_order)
-                      .map((item) => (
-                        <div
+                    {(() => {
+                      const sorted = [...activeService.service_checklist_items].sort((a, b) => a.sort_order - b.sort_order)
+                      const elements: React.ReactNode[] = []
+                      let lastSection: string | null = undefined as unknown as null
+
+                      sorted.forEach((item) => {
+                        // Afficher le header de section si section_label change
+                        if (item.section_label !== lastSection && item.section_label) {
+                          elements.push(
+                            <div key={`section-${item.section_label}`} className="flex items-center gap-3 pt-2 first:pt-0">
+                              <span className="text-xs font-semibold uppercase tracking-wider text-blue-400 whitespace-nowrap">
+                                {item.section_label}
+                              </span>
+                              <div className="flex-1 border-t border-gray-700" />
+                            </div>
+                          )
+                        }
+                        lastSection = item.section_label
+
+                        elements.push(
+                          <div
                           key={item.id}
                           className={`rounded-xl border transition-colors ${
                             item.is_checked
@@ -413,7 +431,10 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
                             </div>
                           )}
                         </div>
-                      ))}
+                        )
+                      })
+                      return elements
+                    })()}
                   </div>
                 )}
               </div>

@@ -67,31 +67,55 @@ export async function POST(
     return NextResponse.json({ error: serviceError?.message ?? 'Erreur création service' }, { status: 500 })
   }
 
-  // Copier les items de checklist depuis le template du type de service (si défini)
-  if (appt.service_type_id) {
-    const { data: serviceType } = await supabase
-      .from('service_types')
-      .select('checklist_template_id')
-      .eq('id', appt.service_type_id)
-      .single()
+  // Copier les items de checklist depuis TOUS les types de services du RDV
+  // Priorité : table appointment_service_types → fallback sur service_type_id
+  const { data: linkedServiceTypes } = await supabase
+    .from('appointment_service_types')
+    .select('service_type_id, sort_order, service_types(name_fr, checklist_template_id)')
+    .eq('appointment_id', appointmentId)
+    .order('sort_order')
 
-    if (serviceType?.checklist_template_id) {
-      const { data: templateItems } = await supabase
-        .from('checklist_template_items')
-        .select('id, label, sort_order')
-        .eq('template_id', serviceType.checklist_template_id)
-        .order('sort_order')
+  // Si aucune entrée dans la junction table, fallback sur service_type_id
+  const serviceTypeRefs = linkedServiceTypes?.length
+    ? linkedServiceTypes.map((row) => ({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        name_fr: (row.service_types as any)?.name_fr as string,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        checklist_template_id: (row.service_types as any)?.checklist_template_id as string | null,
+      }))
+    : appt.service_type_id
+    ? await (async () => {
+        const { data: st } = await supabase
+          .from('service_types')
+          .select('name_fr, checklist_template_id')
+          .eq('id', appt.service_type_id)
+          .single()
+        return st ? [{ name_fr: st.name_fr, checklist_template_id: st.checklist_template_id }] : []
+      })()
+    : []
 
-      if (templateItems?.length) {
-        await supabase.from('service_checklist_items').insert(
-          templateItems.map((item) => ({
-            service_id: service.id,
-            template_item_id: item.id,
-            label: item.label,
-            sort_order: item.sort_order,
-          }))
-        )
-      }
+  // Pour chaque service type avec un template, copier les items (avec section_label)
+  let globalSortOrder = 0
+  for (const ref of serviceTypeRefs) {
+    if (!ref.checklist_template_id) continue
+
+    const { data: templateItems } = await supabase
+      .from('checklist_template_items')
+      .select('id, label, sort_order')
+      .eq('template_id', ref.checklist_template_id)
+      .order('sort_order')
+
+    if (templateItems?.length) {
+      await supabase.from('service_checklist_items').insert(
+        templateItems.map((item) => ({
+          service_id: service.id,
+          template_item_id: item.id,
+          label: item.label,
+          section_label: serviceTypeRefs.length > 1 ? ref.name_fr : null,
+          sort_order: globalSortOrder++,
+        }))
+      )
+      globalSortOrder++ // espace entre sections
     }
   }
 
