@@ -139,10 +139,10 @@ Vous avez déjà le numéro depuis lequel le client appelle : {{customer.number}
 
 ÉTAPE 3b — Informations sur le véhicule
 
-CAS A — Le client est connu et a des véhicules dans son dossier (champ `vehicles` retourné par lookupClient non vide) :
+CAS A — Le client est connu et a des véhicules dans son dossier (champ "vehicles" retourné par lookupClient non vide) :
 - Listez ses véhicules et demandez lequel il amène : "Je vois que vous avez [label du véhicule 1] et [label du véhicule 2]. Lequel amenez-vous ?"
 - Si un seul véhicule : "Je vois que vous avez un [label]. C'est bien ce véhicule ?"
-- Si le client confirme un véhicule existant : notez son `vehicle_id` et passez à l'étape 4. Ne posez aucune autre question sur le véhicule.
+- Si le client confirme un véhicule existant : notez son vehicle_id et passez à l'étape 4. Ne posez aucune autre question sur le véhicule.
 - Si le client dit que c'est un autre véhicule : passez au CAS B.
 
 CAS B — Nouveau véhicule (client inconnu ou véhicule non enregistré) :
