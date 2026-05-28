@@ -139,8 +139,10 @@ Vous avez déjà le numéro depuis lequel le client appelle : {{customer.number}
 
 ÉTAPE 3b — Informations sur le véhicule
 Posez ces questions UNE À LA FOIS, dans cet ordre. Ces informations sont facultatives — si le client ne sait pas ou hésite, passez à la suivante sans insister.
-1. "Quelle est la marque et le modèle de votre véhicule ?" (ex: Toyota Corolla, Honda Civic 1.5T)
-2. "Quelle est l'année ?" (ex: 2019)
+1. "Quelle est la marque et le modèle de votre véhicule ?"
+   Exemples de réponses attendues : Jeep Cherokee, Ford Escape, Toyota RAV4, Chevrolet Equinox, Honda CR-V, Hyundai Tucson, Kia Sportage, Nissan Qashqai, Subaru Outback, Dodge Ram.
+   Si la réponse est ambiguë, confirmez : "C'est bien un [Marque] [Modèle] ?"
+2. "Quelle est l'année de votre véhicule ?" (ex: 2018, 2021)
 3. "Quel est votre numéro de plaque d'immatriculation ?" (ex: ABC 123)
 4. "Avez-vous le numéro de châssis VIN sous la main ?" — Ne posez cette question QUE si le client a mentionné une commande de pièces ou une réparation spécifique. Si le client ne l'a pas, dites simplement : "Pas de problème, on pourra le trouver à l'atelier."
 
@@ -414,9 +416,10 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
       language: 'fr-CA',      // précision maximale pour le français canadien
       smartFormat: true,       // formate automatiquement les numéros de téléphone et chiffres
       endpointing: 500,        // attend 500ms de silence — évite de couper les réponses courtes
-      // Boost de reconnaissance pour les noms de famille québécois courants.
+      // Boost de reconnaissance pour noms propres québécois et véhicules.
       // Format "mot:facteur" — facteur 1-10 (2 = léger boost, 3 = fort boost).
       keywords: [
+        // ── Noms de famille québécois ──────────────────────────────────────────
         'Tremblay:2', 'Gagnon:2', 'Roy:2', 'Côté:2', 'Bouchard:2',
         'Gauthier:2', 'Morin:2', 'Lavoie:2', 'Fortin:2', 'Gagné:2',
         'Ouellet:2', 'Pelletier:2', 'Bélanger:2', 'Lévesque:2', 'Beaulieu:2',
@@ -425,6 +428,35 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
         'Grenier:2', 'Hébert:2', 'Lapointe:2', 'Leclerc:2', 'Giguère:2',
         'Thibodeau:2', 'Brassard:2', 'Bilodeau:2', 'Vézina:2', 'Allard:2',
         'Dupont:2', 'Dubois:2', 'Brodeur:2', 'Perreault:2', 'Beauchamp:2',
+
+        // ── Marques automobiles ────────────────────────────────────────────────
+        'Toyota:2', 'Honda:2', 'Ford:2', 'Chevrolet:2', 'Dodge:2',
+        'Jeep:3', 'GMC:2', 'Hyundai:2', 'Kia:2', 'Nissan:2',
+        'Mazda:2', 'Subaru:2', 'Volkswagen:2', 'BMW:2', 'Mercedes:2',
+        'Audi:2', 'Lexus:2', 'Acura:2', 'Chrysler:2', 'Buick:2',
+        'Cadillac:2', 'Lincoln:2', 'Volvo:2', 'Mitsubishi:2', 'Infiniti:2',
+        'Genesis:2', 'Ram:2', 'Tesla:2', 'Peugeot:2', 'Renault:2',
+
+        // ── Modèles courants (souvent mal reconnus en fr-CA) ──────────────────
+        'Cherokee:3', 'Wrangler:3', 'Gladiator:2', 'Compass:2', 'Renegade:2',
+        'Escape:3', 'Explorer:2', 'Expedition:2', 'Bronco:2', 'Ranger:2', 'Mustang:2',
+        'Silverado:3', 'Equinox:3', 'Traverse:2', 'Tahoe:2', 'Suburban:2', 'Colorado:2',
+        'Highlander:3', 'Tacoma:2', 'Tundra:2', 'RAV4:3', 'Sienna:2', 'Corolla:2',
+        'CR-V:2', 'HR-V:2', 'Pilot:2', 'Ridgeline:2', 'Odyssey:2', 'Accord:2',
+        'Rogue:2', 'Murano:2', 'Pathfinder:2', 'Frontier:2', 'Qashqai:3', 'Kicks:2',
+        'Sportage:2', 'Sorento:3', 'Telluride:2', 'Carnival:2', 'Tucson:2', 'Palisade:2',
+        'Tiguan:2', 'Atlas:2', 'Jetta:2', 'Passat:2', 'Golf:2',
+        'Outback:2', 'Forester:2', 'Crosstrek:2', 'Ascent:2', 'Impreza:2',
+        'Escalade:2', 'Aviator:2', 'Navigator:2', 'Enclave:2', 'Envision:2',
+        'Outlander:2', 'Eclipse:2', 'CX-5:2', 'CX-3:2', 'Mazda3:2',
+        'Elantra:2', 'Sonata:2', 'Accent:2', 'Kona:2', 'Santa Fe:2',
+        'Sentra:2', 'Altima:2', 'Versa:2', 'Armada:2', 'Titan:2',
+        'Camry:2', 'Yaris:2', 'Prius:2', 'Venza:2', '4Runner:2',
+        'Civic:2', 'Fit:2', 'Insight:2',
+        'Charger:2', 'Challenger:2', 'Durango:2', 'Sierra:2', 'Yukon:2',
+        'Defender:2', 'Discovery:2', 'Freelander:2', 'Evoque:2',
+        'XC40:2', 'XC60:2', 'XC90:2', 'Cayenne:2', 'Macan:2', 'Tiguan:2',
+        'Stinger:2', 'Forte:2', 'Rio:2', 'Soul:2',
       ],
     },
     firstMessage: firstMessages[mode]?.[language] ?? firstMessages.inbound[language],
