@@ -52,9 +52,16 @@ type TabId = 'services' | 'agenda'
 export default function TabletClient({ services: initialServices, upcomingAppointments, currentUserId, userRole, checklistTemplates }: Props) {
   const [services, setServices] = useState(initialServices)
   const [activeTab, setActiveTab] = useState<TabId>(initialServices.length > 0 ? 'services' : 'agenda')
-  const [activeServiceId, setActiveServiceId] = useState<string | null>(
-    initialServices[0]?.id ?? null
-  )
+  const [activeServiceId, setActiveServiceId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = sessionStorage.getItem('activeServiceId')
+      if (saved && initialServices.find((s) => s.id === saved)) {
+        sessionStorage.removeItem('activeServiceId')
+        return saved
+      }
+    }
+    return initialServices[0]?.id ?? null
+  })
   const [mounted, setMounted] = useState(false)
   const [applyingChecklist, setApplyingChecklist] = useState(false)
   const [applyChecklistError, setApplyChecklistError] = useState<string | null>(null)
@@ -166,6 +173,7 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
       })
       const json = await res.json().catch(() => ({}))
       if (res.ok) {
+        sessionStorage.setItem('activeServiceId', serviceId)
         window.location.reload()
       } else {
         setApplyChecklistError(json.error ?? `Erreur ${res.status}`)
