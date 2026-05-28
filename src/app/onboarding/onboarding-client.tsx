@@ -29,6 +29,7 @@ export default function OnboardingClient({ profiles, modules }: Props) {
   const [selectedProfile, setSelectedProfile] = useState<IndustryProfile | null>(null)
   const [activeModules, setActiveModules] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
+  const [savingStep, setSavingStep] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   function selectProfile(profile: IndustryProfile) {
@@ -78,6 +79,7 @@ export default function OnboardingClient({ profiles, modules }: Props) {
         .eq('id', entrepreneurId)
 
       // Insérer les modules configurés
+      setSavingStep('Configuration des fonctionnalités...')
       const moduleRows = modules.map((mod) => ({
         entrepreneur_id: entrepreneurId,
         module_slug: mod.slug,
@@ -88,6 +90,10 @@ export default function OnboardingClient({ profiles, modules }: Props) {
       await supabase
         .from('entrepreneur_modules')
         .upsert(moduleRows, { onConflict: 'entrepreneur_id,module_slug' })
+
+      // Provisionner un numéro Twilio dédié
+      setSavingStep('Attribution de votre numéro de téléphone...')
+      await fetch('/api/twilio/provision', { method: 'POST' })
 
       router.push('/dashboard')
       router.refresh()
@@ -267,7 +273,7 @@ export default function OnboardingClient({ profiles, modules }: Props) {
                 disabled={saving}
                 className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium px-6 py-2.5 rounded-lg text-sm transition-colors"
               >
-                {saving ? 'Enregistrement...' : 'Accéder à mon tableau de bord'}
+                {saving ? (savingStep ?? 'Enregistrement...') : 'Accéder à mon tableau de bord'}
                 {!saving && <ChevronRight className="w-4 h-4" />}
               </button>
             </div>
