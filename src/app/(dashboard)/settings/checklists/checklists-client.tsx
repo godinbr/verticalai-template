@@ -35,7 +35,6 @@ export default function ChecklistsClient({ initialTemplates, entrepreneurId }: P
       .insert({
         entrepreneur_id: entrepreneurId,
         name: newTemplateName.trim(),
-        sort_order: templates.length,
       })
       .select('*, checklist_template_items(*)')
       .single()
