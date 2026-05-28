@@ -9,11 +9,14 @@ import {
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { isModuleActive, MODULE_SLUGS } from '@/utils/modules'
+import { useLocale } from '@/lib/i18n/locale-context'
 import type { Entrepreneur, EntrepreneurUser, EntrepreneurModule, UserRole } from '@/types/database'
+
+type NavKey = 'dashboard' | 'appointments' | 'clients' | 'services' | 'tablet' | 'analytics' | 'billing' | 'settings'
 
 interface NavItem {
   href: string
-  label: string
+  labelKey: NavKey
   icon: React.ElementType
   roles?: UserRole[]
   moduleRequired?: string
@@ -22,52 +25,52 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     href: '/dashboard',
-    label: 'Tableau de bord',
+    labelKey: 'dashboard',
     icon: LayoutDashboard,
     roles: ['owner', 'receptionist'],
   },
   {
     href: '/appointments',
-    label: 'Rendez-vous',
+    labelKey: 'appointments',
     icon: CalendarDays,
     roles: ['owner', 'receptionist'],
   },
   {
     href: '/clients',
-    label: 'Clients',
+    labelKey: 'clients',
     icon: Users,
     roles: ['owner', 'receptionist'],
   },
   {
     href: '/services',
-    label: 'Services en cours',
+    labelKey: 'services',
     icon: Wrench,
     roles: ['owner', 'receptionist'],
     moduleRequired: MODULE_SLUGS.CHECKLIST,
   },
   {
     href: '/tablet',
-    label: 'App mécanicien',
+    labelKey: 'tablet',
     icon: Tablet,
     roles: ['mechanic', 'owner'],
     moduleRequired: MODULE_SLUGS.TABLET_APP,
   },
   {
     href: '/analytics',
-    label: 'Analytiques',
+    labelKey: 'analytics',
     icon: BarChart2,
     roles: ['owner'],
     moduleRequired: MODULE_SLUGS.PRODUCTIVITY_STATS,
   },
   {
     href: '/billing',
-    label: 'Facturation',
+    labelKey: 'billing',
     icon: CreditCard,
     roles: ['owner'],
   },
   {
     href: '/settings',
-    label: 'Paramètres',
+    labelKey: 'settings',
     icon: Settings,
     roles: ['owner'],
   },
@@ -82,6 +85,7 @@ interface Props {
 export default function Sidebar({ entrepreneur, currentUser, activeModules }: Props) {
   const pathname = usePathname()
   const router = useRouter()
+  const { t } = useLocale()
 
   async function handleSignOut() {
     const supabase = createClient()
@@ -130,7 +134,7 @@ export default function Sidebar({ entrepreneur, currentUser, activeModules }: Pr
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              {item.label}
+              {t.nav[item.labelKey]}
             </Link>
           )
         })}
@@ -154,7 +158,7 @@ export default function Sidebar({ entrepreneur, currentUser, activeModules }: Pr
           className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-colors"
         >
           <LogOut className="w-4 h-4 shrink-0" />
-          Déconnexion
+          {t.nav.signOut}
         </button>
       </div>
     </aside>

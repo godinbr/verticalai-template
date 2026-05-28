@@ -198,7 +198,7 @@ export default function IntegrationsClient({
               <div><span className="text-gray-400">model: </span>{(vapiConfig.model as Record<string,string>)?.provider}/{(vapiConfig.model as Record<string,string>)?.model}</div>
             </div>
           )}
-          {vapiConfig?.error && (
+          {vapiConfig && (vapiConfig.error as string) && (
             <p className="text-xs text-red-600">{vapiConfig.error as string}</p>
           )}
           <p className="text-xs text-gray-500">

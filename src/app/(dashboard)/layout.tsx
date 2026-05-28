@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import Sidebar from '@/components/layout/sidebar'
+import { LocaleProvider } from '@/lib/i18n/locale-context'
 import type { EntrepreneurModule, EntrepreneurUser, Entrepreneur } from '@/types/database'
+import type { Locale } from '@/lib/i18n/translations'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
@@ -21,16 +23,20 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!entrepreneur) redirect('/onboarding')
   if (!entrepreneur.onboarding_completed) redirect('/onboarding')
 
+  const locale = ((entrepreneur.locale ?? 'fr') as Locale)
+
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden">
-      <Sidebar
-        entrepreneur={entrepreneur as Entrepreneur}
-        currentUser={currentUser as EntrepreneurUser}
-        activeModules={(modules ?? []) as EntrepreneurModule[]}
-      />
-      <main className="flex-1 overflow-y-auto">
-        {children}
-      </main>
-    </div>
+    <LocaleProvider locale={locale}>
+      <div className="flex h-screen bg-gray-50 overflow-hidden">
+        <Sidebar
+          entrepreneur={entrepreneur as Entrepreneur}
+          currentUser={currentUser as EntrepreneurUser}
+          activeModules={(modules ?? []) as EntrepreneurModule[]}
+        />
+        <main className="flex-1 overflow-y-auto">
+          {children}
+        </main>
+      </div>
+    </LocaleProvider>
   )
 }

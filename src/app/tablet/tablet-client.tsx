@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, useOptimistic, useTransition } from 'react'
-import { CheckCircle2, Circle, ChevronDown, ChevronUp, Clock, User, AlertCircle } from 'lucide-react'
+import { useState, useTransition } from 'react'
+import { CheckCircle2, Circle, ChevronDown, ChevronUp, Clock, User, AlertCircle, CalendarDays } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { format } from 'date-fns'
+import { format, isToday, isTomorrow } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import type { UserRole } from '@/types/database'
 
@@ -19,6 +19,7 @@ interface Service {
   id: string
   status: string
   progress_percent: number
+  bay_label: string | null
   appointments: {
     scheduled_at: string
     problem_description: string | null
@@ -28,14 +29,27 @@ interface Service {
   service_checklist_items: ChecklistItem[]
 }
 
+interface UpcomingAppointment {
+  id: string
+  scheduled_at: string
+  duration_minutes: number
+  problem_description: string | null
+  clients: { first_name: string; last_name: string; phone: string | null } | null
+  service_types: { name_fr: string } | null
+}
+
 interface Props {
   services: Service[]
+  upcomingAppointments: UpcomingAppointment[]
   currentUserId: string
   userRole: UserRole
 }
 
-export default function TabletClient({ services: initialServices, currentUserId, userRole }: Props) {
+type TabId = 'services' | 'agenda'
+
+export default function TabletClient({ services: initialServices, upcomingAppointments, currentUserId, userRole }: Props) {
   const [services, setServices] = useState(initialServices)
+  const [activeTab, setActiveTab] = useState<TabId>(initialServices.length > 0 ? 'services' : 'agenda')
   const [activeServiceId, setActiveServiceId] = useState<string | null>(
     initialServices[0]?.id ?? null
   )
@@ -70,7 +84,6 @@ export default function TabletClient({ services: initialServices, currentUserId,
       })
       .eq('id', itemId)
 
-    // Recalculer la progression
     await updateProgress(supabase, serviceId)
   }
 
@@ -146,239 +159,357 @@ export default function TabletClient({ services: initialServices, currentUserId,
     )
   }
 
-  if (!services.length) {
-    return (
-      <div className="min-h-screen bg-gray-900 flex items-center justify-center">
-        <div className="text-center text-gray-400">
-          <CheckCircle2 className="w-16 h-16 mx-auto mb-4 opacity-30" />
-          <p className="text-xl font-medium text-gray-300">Aucun service en cours</p>
-          <p className="text-sm mt-2">Les véhicules arrivés apparaîtront ici</p>
-        </div>
-      </div>
-    )
-  }
+  const hasServices = services.length > 0
+  const hasAgenda = upcomingAppointments.length > 0
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white flex">
-      {/* Sidebar — liste des services */}
-      <div className="w-72 bg-gray-800 border-r border-gray-700 flex flex-col shrink-0">
-        <div className="px-4 py-5 border-b border-gray-700">
-          <h1 className="font-bold text-lg">Services en cours</h1>
-          <p className="text-sm text-gray-400 mt-0.5">{services.length} véhicule{services.length > 1 ? 's' : ''}</p>
-        </div>
-
-        <div className="flex-1 overflow-y-auto py-2">
-          {services.map((service) => {
-            const client = service.appointments?.clients
-            const total = service.service_checklist_items.length
-            const checked = service.service_checklist_items.filter((i) => i.is_checked).length
-            const pct = total === 0 ? service.progress_percent : Math.round((checked / total) * 100)
-            const isActive = service.id === activeServiceId
-
-            return (
-              <button
-                key={service.id}
-                onClick={() => setActiveServiceId(service.id)}
-                className={`w-full text-left px-4 py-4 border-b border-gray-700 transition-colors ${
-                  isActive ? 'bg-blue-900/50 border-l-2 border-l-blue-400' : 'hover:bg-gray-700'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-medium text-sm">
-                    {client ? `${client.first_name} ${client.last_name}` : 'Client'}
-                  </span>
-                  <StatusDot status={service.status} />
-                </div>
-                <p className="text-xs text-gray-400 truncate mb-2">
-                  {service.appointments?.problem_description ?? 'Service'}
-                </p>
-                {total > 0 && (
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 bg-gray-600 rounded-full h-1">
-                      <div
-                        className="bg-blue-400 h-1 rounded-full transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <span className="text-xs text-gray-400">{pct}%</span>
-                  </div>
-                )}
-              </button>
-            )
-          })}
-        </div>
+    <div className="min-h-screen bg-gray-900 text-white flex flex-col">
+      {/* Onglets */}
+      <div className="flex border-b border-gray-700 bg-gray-800 px-4 pt-3 gap-1 shrink-0">
+        <TabButton
+          active={activeTab === 'services'}
+          onClick={() => setActiveTab('services')}
+          badge={services.length}
+        >
+          <span className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-orange-400 inline-block" />
+            Services en cours
+          </span>
+        </TabButton>
+        <TabButton
+          active={activeTab === 'agenda'}
+          onClick={() => setActiveTab('agenda')}
+          badge={upcomingAppointments.length}
+        >
+          <span className="flex items-center gap-2">
+            <CalendarDays className="w-4 h-4" />
+            Agenda
+          </span>
+        </TabButton>
       </div>
 
-      {/* Zone principale */}
-      {activeService && (
-        <div className="flex-1 overflow-y-auto">
-          {/* Header service */}
-          <div className="bg-gray-800 border-b border-gray-700 px-8 py-6">
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="flex items-center gap-3 mb-1">
-                  <User className="w-4 h-4 text-gray-400" />
-                  <h2 className="text-xl font-bold">
-                    {activeService.appointments?.clients
-                      ? `${activeService.appointments.clients.first_name} ${activeService.appointments.clients.last_name}`
-                      : 'Client'}
-                  </h2>
-                  {activeService.appointments?.clients?.phone && (
-                    <span className="text-sm text-gray-400">{activeService.appointments.clients.phone}</span>
-                  )}
+      {/* ── Onglet Services ── */}
+      {activeTab === 'services' && (
+        <div className="flex flex-1 overflow-hidden">
+          {/* Sidebar liste des services */}
+          <div className="w-72 bg-gray-800 border-r border-gray-700 flex flex-col shrink-0 overflow-y-auto">
+            {!hasServices ? (
+              <div className="flex-1 flex items-center justify-center p-6 text-center text-gray-400">
+                <div>
+                  <CheckCircle2 className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-sm">Aucun véhicule en ce moment</p>
                 </div>
-                <p className="text-gray-300">
-                  {activeService.appointments?.problem_description ?? 'Service en cours'}
-                </p>
-                {activeService.appointments?.scheduled_at && (
-                  <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    RDV : {format(new Date(activeService.appointments.scheduled_at), 'd MMMM, HH:mm', { locale: fr })}
-                    {' · '}{activeService.appointments.duration_minutes} min prévues
-                  </p>
-                )}
-              </div>
-
-              <div className="text-right">
-                <div className="text-3xl font-bold text-blue-400 mb-1">
-                  {activeService.progress_percent}%
-                </div>
-                {activeService.status === 'checked_in' && (
-                  <button
-                    onClick={() => markWorkStarted(activeService.id)}
-                    className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
-                  >
-                    Démarrer le service
-                  </button>
-                )}
-                {activeService.status === 'in_progress' && (
-                  <button
-                    onClick={() => markComplete(activeService.id)}
-                    disabled={saving}
-                    className="text-sm bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg transition-colors"
-                  >
-                    {saving ? 'Envoi...' : 'Marquer terminé'}
-                  </button>
-                )}
-                {activeService.status === 'awaiting_approval' && (
-                  <div className="flex items-center gap-2 text-yellow-400 text-sm">
-                    <AlertCircle className="w-4 h-4" />
-                    En attente d'approbation
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Barre de progression */}
-            <div className="mt-4 bg-gray-700 rounded-full h-2">
-              <div
-                className="bg-blue-500 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${activeService.progress_percent}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Checklist */}
-          <div className="px-8 py-6">
-            {activeService.service_checklist_items.length === 0 ? (
-              <div className="text-center text-gray-500 py-12">
-                <p>Aucun item dans la checklist</p>
-                <p className="text-sm mt-1">L'entrepreneur peut configurer des checklists dans les paramètres</p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {[...activeService.service_checklist_items]
-                  .sort((a, b) => a.sort_order - b.sort_order)
-                  .map((item) => (
-                    <div
-                      key={item.id}
-                      className={`rounded-xl border transition-colors ${
-                        item.is_checked
-                          ? 'bg-green-900/20 border-green-800'
-                          : 'bg-gray-800 border-gray-700'
+              <div className="py-2">
+                {services.map((service) => {
+                  const client = service.appointments?.clients
+                  const total = service.service_checklist_items.length
+                  const checked = service.service_checklist_items.filter((i) => i.is_checked).length
+                  const pct = total === 0 ? service.progress_percent : Math.round((checked / total) * 100)
+                  const isActive = service.id === activeServiceId
+
+                  return (
+                    <button
+                      key={service.id}
+                      onClick={() => setActiveServiceId(service.id)}
+                      className={`w-full text-left px-4 py-4 border-b border-gray-700 transition-colors ${
+                        isActive ? 'bg-blue-900/50 border-l-2 border-l-blue-400' : 'hover:bg-gray-700'
                       }`}
                     >
-                      <div className="flex items-center gap-4 p-4">
-                        <button
-                          onClick={() => toggleItem(activeService.id, item.id, item.is_checked)}
-                          disabled={activeService.status === 'awaiting_approval'}
-                          className="shrink-0 disabled:opacity-50"
-                        >
-                          {item.is_checked ? (
-                            <CheckCircle2 className="w-7 h-7 text-green-400" />
-                          ) : (
-                            <Circle className="w-7 h-7 text-gray-500 hover:text-gray-300 transition-colors" />
-                          )}
-                        </button>
-
-                        <span className={`flex-1 text-base ${item.is_checked ? 'text-gray-400 line-through' : 'text-white'}`}>
-                          {item.label}
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-medium text-sm">
+                          {client ? `${client.first_name} ${client.last_name}` : 'Client'}
                         </span>
-
-                        <button
-                          onClick={() => {
-                            if (editingNoteId === item.id) {
-                              setEditingNoteId(null)
-                            } else {
-                              setEditingNoteId(item.id)
-                              setNoteText(item.mechanic_note ?? '')
-                            }
-                          }}
-                          className="shrink-0 text-xs text-gray-400 hover:text-gray-200 flex items-center gap-1"
-                        >
-                          {item.mechanic_note && (
-                            <span className="w-2 h-2 rounded-full bg-yellow-400 inline-block" />
-                          )}
-                          Note
-                          {editingNoteId === item.id ? (
-                            <ChevronUp className="w-3 h-3" />
-                          ) : (
-                            <ChevronDown className="w-3 h-3" />
-                          )}
-                        </button>
+                        <StatusDot status={service.status} />
                       </div>
-
-                      {/* Zone de note */}
-                      {editingNoteId === item.id && (
-                        <div className="px-4 pb-4 border-t border-gray-700 pt-3">
-                          <textarea
-                            value={noteText}
-                            onChange={(e) => setNoteText(e.target.value)}
-                            placeholder="Ajouter une note (observations, pièces utilisées...)"
-                            rows={3}
-                            className="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-                          />
-                          <div className="flex gap-2 mt-2">
-                            <button
-                              onClick={() => saveNote(activeService.id, item.id)}
-                              className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg transition-colors"
-                            >
-                              Sauvegarder
-                            </button>
-                            <button
-                              onClick={() => setEditingNoteId(null)}
-                              className="text-sm text-gray-400 hover:text-white px-3 py-1.5 rounded-lg transition-colors"
-                            >
-                              Annuler
-                            </button>
+                      <p className="text-xs text-gray-400 truncate mb-1">
+                        {service.appointments?.problem_description ?? 'Service'}
+                      </p>
+                      {service.bay_label && (
+                        <p className="text-xs text-orange-400 mb-1">📍 {service.bay_label}</p>
+                      )}
+                      {total > 0 && (
+                        <div className="flex items-center gap-2 mt-1">
+                          <div className="flex-1 bg-gray-600 rounded-full h-1">
+                            <div
+                              className="bg-blue-400 h-1 rounded-full transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
                           </div>
+                          <span className="text-xs text-gray-400">{pct}%</span>
                         </div>
                       )}
-
-                      {/* Note sauvegardée */}
-                      {item.mechanic_note && editingNoteId !== item.id && (
-                        <div className="px-4 pb-3 border-t border-gray-700 pt-2">
-                          <p className="text-xs text-yellow-300 italic">"{item.mechanic_note}"</p>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    </button>
+                  )
+                })}
               </div>
             )}
           </div>
+
+          {/* Zone principale service actif */}
+          {activeService ? (
+            <div className="flex-1 overflow-y-auto">
+              {/* Header service */}
+              <div className="bg-gray-800 border-b border-gray-700 px-8 py-6">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="flex items-center gap-3 mb-1">
+                      <User className="w-4 h-4 text-gray-400" />
+                      <h2 className="text-xl font-bold">
+                        {activeService.appointments?.clients
+                          ? `${activeService.appointments.clients.first_name} ${activeService.appointments.clients.last_name}`
+                          : 'Client'}
+                      </h2>
+                      {activeService.appointments?.clients?.phone && (
+                        <span className="text-sm text-gray-400">{activeService.appointments.clients.phone}</span>
+                      )}
+                    </div>
+                    <p className="text-gray-300">
+                      {activeService.appointments?.problem_description ?? 'Service en cours'}
+                    </p>
+                    {activeService.appointments?.scheduled_at && (
+                      <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        RDV : {format(new Date(activeService.appointments.scheduled_at), 'd MMMM, HH:mm', { locale: fr })}
+                        {' · '}{activeService.appointments.duration_minutes} min prévues
+                      </p>
+                    )}
+                    {activeService.bay_label && (
+                      <p className="text-sm text-orange-400 mt-1 font-medium">
+                        📍 {activeService.bay_label}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="text-right">
+                    <div className="text-3xl font-bold text-blue-400 mb-1">
+                      {activeService.progress_percent}%
+                    </div>
+                    {activeService.status === 'checked_in' && (
+                      <button
+                        onClick={() => markWorkStarted(activeService.id)}
+                        className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
+                      >
+                        Démarrer le service
+                      </button>
+                    )}
+                    {activeService.status === 'in_progress' && (
+                      <button
+                        onClick={() => markComplete(activeService.id)}
+                        disabled={saving}
+                        className="text-sm bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg transition-colors"
+                      >
+                        {saving ? 'Envoi...' : 'Marquer terminé'}
+                      </button>
+                    )}
+                    {activeService.status === 'awaiting_approval' && (
+                      <div className="flex items-center gap-2 text-yellow-400 text-sm">
+                        <AlertCircle className="w-4 h-4" />
+                        En attente d'approbation
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-4 bg-gray-700 rounded-full h-2">
+                  <div
+                    className="bg-blue-500 h-2 rounded-full transition-all duration-500"
+                    style={{ width: `${activeService.progress_percent}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Checklist */}
+              <div className="px-8 py-6">
+                {activeService.service_checklist_items.length === 0 ? (
+                  <div className="text-center text-gray-500 py-12">
+                    <p>Aucun item dans la checklist</p>
+                    <p className="text-sm mt-1">L'entrepreneur peut configurer des checklists dans les paramètres</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {[...activeService.service_checklist_items]
+                      .sort((a, b) => a.sort_order - b.sort_order)
+                      .map((item) => (
+                        <div
+                          key={item.id}
+                          className={`rounded-xl border transition-colors ${
+                            item.is_checked
+                              ? 'bg-green-900/20 border-green-800'
+                              : 'bg-gray-800 border-gray-700'
+                          }`}
+                        >
+                          <div className="flex items-center gap-4 p-4">
+                            <button
+                              onClick={() => toggleItem(activeService.id, item.id, item.is_checked)}
+                              disabled={activeService.status === 'awaiting_approval'}
+                              className="shrink-0 disabled:opacity-50"
+                            >
+                              {item.is_checked ? (
+                                <CheckCircle2 className="w-7 h-7 text-green-400" />
+                              ) : (
+                                <Circle className="w-7 h-7 text-gray-500 hover:text-gray-300 transition-colors" />
+                              )}
+                            </button>
+
+                            <span className={`flex-1 text-base ${item.is_checked ? 'text-gray-400 line-through' : 'text-white'}`}>
+                              {item.label}
+                            </span>
+
+                            <button
+                              onClick={() => {
+                                if (editingNoteId === item.id) {
+                                  setEditingNoteId(null)
+                                } else {
+                                  setEditingNoteId(item.id)
+                                  setNoteText(item.mechanic_note ?? '')
+                                }
+                              }}
+                              className="shrink-0 text-xs text-gray-400 hover:text-gray-200 flex items-center gap-1"
+                            >
+                              {item.mechanic_note && (
+                                <span className="w-2 h-2 rounded-full bg-yellow-400 inline-block" />
+                              )}
+                              Note
+                              {editingNoteId === item.id ? (
+                                <ChevronUp className="w-3 h-3" />
+                              ) : (
+                                <ChevronDown className="w-3 h-3" />
+                              )}
+                            </button>
+                          </div>
+
+                          {editingNoteId === item.id && (
+                            <div className="px-4 pb-4 border-t border-gray-700 pt-3">
+                              <textarea
+                                value={noteText}
+                                onChange={(e) => setNoteText(e.target.value)}
+                                placeholder="Ajouter une note (observations, pièces utilisées...)"
+                                rows={3}
+                                className="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                              />
+                              <div className="flex gap-2 mt-2">
+                                <button
+                                  onClick={() => saveNote(activeService.id, item.id)}
+                                  className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg transition-colors"
+                                >
+                                  Sauvegarder
+                                </button>
+                                <button
+                                  onClick={() => setEditingNoteId(null)}
+                                  className="text-sm text-gray-400 hover:text-white px-3 py-1.5 rounded-lg transition-colors"
+                                >
+                                  Annuler
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {item.mechanic_note && editingNoteId !== item.id && (
+                            <div className="px-4 pb-3 border-t border-gray-700 pt-2">
+                              <p className="text-xs text-yellow-300 italic">"{item.mechanic_note}"</p>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 flex items-center justify-center text-gray-500">
+              <div className="text-center">
+                <CheckCircle2 className="w-16 h-16 mx-auto mb-4 opacity-20" />
+                <p className="text-xl font-medium text-gray-300">Aucun service actif</p>
+                <p className="text-sm mt-2">Consultez l'agenda pour vos prochains rendez-vous</p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Onglet Agenda ── */}
+      {activeTab === 'agenda' && (
+        <div className="flex-1 overflow-y-auto px-6 py-6">
+          {!hasAgenda ? (
+            <div className="flex flex-col items-center justify-center py-20 text-center text-gray-400">
+              <CalendarDays className="w-14 h-14 mx-auto mb-4 opacity-30" />
+              <p className="text-lg font-medium text-gray-300">Aucun rendez-vous assigné</p>
+              <p className="text-sm mt-2">Vos rendez-vous des prochaines 48 heures apparaîtront ici</p>
+            </div>
+          ) : (
+            <div className="space-y-3 max-w-2xl mx-auto">
+              <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4">
+                Prochains 48 heures
+              </h2>
+              {upcomingAppointments.map((appt) => {
+                const client = appt.clients
+                const d = new Date(appt.scheduled_at)
+                let dayLabel = format(d, 'EEEE d MMM', { locale: fr })
+                if (isToday(d)) dayLabel = "Aujourd'hui"
+                else if (isTomorrow(d)) dayLabel = 'Demain'
+
+                return (
+                  <div key={appt.id} className="bg-gray-800 border border-gray-700 rounded-xl p-4">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium text-white">
+                          {client ? `${client.first_name} ${client.last_name}` : 'Client'}
+                        </div>
+                        <div className="text-sm text-gray-400 mt-0.5 truncate">
+                          {appt.service_types?.name_fr ?? appt.problem_description ?? 'Service'}
+                          {' · '}{appt.duration_minutes} min
+                        </div>
+                        {client?.phone && (
+                          <div className="text-xs text-gray-500 mt-1">{client.phone}</div>
+                        )}
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-base font-bold text-blue-400">
+                          {format(d, 'HH:mm')}
+                        </div>
+                        <div className="text-xs text-gray-400 capitalize">{dayLabel}</div>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
+  )
+}
+
+function TabButton({
+  active,
+  onClick,
+  badge,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  badge: number
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`relative flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-lg transition-colors ${
+        active
+          ? 'bg-gray-900 text-white border-b-2 border-blue-400'
+          : 'text-gray-400 hover:text-gray-200 hover:bg-gray-700'
+      }`}
+    >
+      {children}
+      {badge > 0 && (
+        <span className="ml-1 text-xs bg-blue-600 text-white px-1.5 py-0.5 rounded-full min-w-[20px] text-center">
+          {badge}
+        </span>
+      )}
+    </button>
   )
 }
 

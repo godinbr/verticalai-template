@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 export default async function NewAppointmentPage() {
   const supabase = await createClient()
 
-  const [{ data: entrepreneur }, { data: clients }, { data: serviceTypes }] = await Promise.all([
+  const [{ data: entrepreneur }, { data: clients }, { data: serviceTypes }, { data: mechanics }] = await Promise.all([
     supabase.from('entrepreneurs').select('id, timezone').single(),
     supabase
       .from('clients')
@@ -20,6 +20,12 @@ export default async function NewAppointmentPage() {
       .select('id, name_fr, estimated_duration')
       .eq('is_active', true)
       .order('sort_order', { ascending: true }),
+    supabase
+      .from('entrepreneur_users')
+      .select('id, first_name, last_name, role')
+      .in('role', ['mechanic', 'owner'])
+      .eq('is_active', true)
+      .order('first_name'),
   ])
 
   if (!entrepreneur) redirect('/onboarding')
@@ -32,6 +38,7 @@ export default async function NewAppointmentPage() {
         entrepreneurId={entrepreneur.id}
         clients={clients ?? []}
         serviceTypes={serviceTypes ?? []}
+        mechanics={mechanics ?? []}
       />
     </div>
   )

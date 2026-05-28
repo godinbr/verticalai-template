@@ -1,10 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { useLocale } from '@/lib/i18n/locale-context'
 import type { Entrepreneur } from '@/types/database'
 
 export default function SettingsGeneralPage() {
+  const router = useRouter()
+  const { t } = useLocale()
   const [entrepreneur, setEntrepreneur] = useState<Entrepreneur | null>(null)
   const [form, setForm] = useState({
     business_name: '',
@@ -71,6 +75,8 @@ export default function SettingsGeneralPage() {
     setSaving(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 3000)
+    // Reload layout so the new locale is applied immediately
+    router.refresh()
   }
 
   const inputClass = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
@@ -78,15 +84,15 @@ export default function SettingsGeneralPage() {
 
   return (
     <div className="bg-white rounded-xl border p-6 max-w-2xl">
-      <h2 className="font-semibold text-gray-900 mb-6">Informations de l'entreprise</h2>
+      <h2 className="font-semibold text-gray-900 mb-6">{t.settings.subtitle}</h2>
       <form onSubmit={handleSave} className="space-y-5">
         <div>
-          <label className={labelClass}>Nom de l'entreprise</label>
+          <label className={labelClass}>{t.settings.fields.businessName}</label>
           <input name="business_name" value={form.business_name} onChange={handleChange} required className={inputClass} />
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className={labelClass}>Téléphone principal</label>
+            <label className={labelClass}>{t.settings.fields.mainPhone}</label>
             <input name="phone" value={form.phone} onChange={handleChange} className={inputClass} placeholder="+15149954736" />
             <p className="text-xs text-gray-400 mt-1">
               Format international requis : <code className="font-mono">+15149954736</code><br />
@@ -94,14 +100,14 @@ export default function SettingsGeneralPage() {
             </p>
           </div>
           <div>
-            <label className={labelClass}>Ville</label>
+            <label className={labelClass}>{t.settings.fields.city}</label>
             <input name="city" value={form.city} onChange={handleChange} className={inputClass} />
           </div>
         </div>
 
         <div className="border rounded-lg p-4 bg-blue-50 space-y-2">
           <label className={labelClass}>
-            📞 Numéro de transfert d'appel
+            📞 {t.settings.fields.forwardingPhone}
           </label>
           <div className="relative">
             <input
@@ -135,12 +141,12 @@ export default function SettingsGeneralPage() {
           </p>
         </div>
         <div>
-          <label className={labelClass}>Adresse</label>
+          <label className={labelClass}>{t.settings.fields.address}</label>
           <input name="address" value={form.address} onChange={handleChange} className={inputClass} />
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className={labelClass}>Fuseau horaire</label>
+            <label className={labelClass}>{t.settings.fields.timezone}</label>
             <select name="timezone" value={form.timezone} onChange={handleChange} className={inputClass}>
               <option value="America/Toronto">Est (Toronto)</option>
               <option value="America/Montreal">Est (Montréal)</option>
@@ -150,17 +156,18 @@ export default function SettingsGeneralPage() {
             </select>
           </div>
           <div>
-            <label className={labelClass}>Langue par défaut</label>
+            <label className={labelClass}>{t.settings.fields.language}</label>
             <select name="locale" value={form.locale} onChange={handleChange} className={inputClass}>
               <option value="fr">Français</option>
               <option value="en">English</option>
               <option value="es">Español</option>
             </select>
+            <p className="text-xs text-gray-400 mt-1">{t.settings.fields.languageHint}</p>
           </div>
         </div>
 
         <div className="border-t pt-5">
-          <label className={labelClass}>Lien Google Business (pour les avis)</label>
+          <label className={labelClass}>{t.settings.fields.googleReview}</label>
           <input
             name="google_review_url"
             value={form.google_review_url}
@@ -169,7 +176,7 @@ export default function SettingsGeneralPage() {
             placeholder="https://g.page/r/..."
           />
           <p className="text-xs text-gray-400 mt-1">
-            Ce lien est envoyé aux clients satisfaits après le sondage de satisfaction.
+            {t.settings.fields.googleReviewHint}
           </p>
         </div>
 
@@ -179,9 +186,9 @@ export default function SettingsGeneralPage() {
             disabled={saving}
             className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium px-5 py-2.5 rounded-lg text-sm transition-colors"
           >
-            {saving ? 'Enregistrement...' : 'Sauvegarder'}
+            {saving ? t.common.saving : t.common.save}
           </button>
-          {saved && <span className="text-sm text-green-600 font-medium">Sauvegardé ✓</span>}
+          {saved && <span className="text-sm text-green-600 font-medium">{t.common.saved}</span>}
         </div>
       </form>
     </div>

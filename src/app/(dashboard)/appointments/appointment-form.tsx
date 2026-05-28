@@ -18,10 +18,18 @@ interface ServiceTypeOption {
   estimated_duration: number
 }
 
+interface MechanicOption {
+  id: string
+  first_name: string
+  last_name: string
+  role: string
+}
+
 interface Props {
   entrepreneurId: string
   clients: ClientOption[]
   serviceTypes: ServiceTypeOption[]
+  mechanics: MechanicOption[]
 }
 
 // Plage de dates autorisée : 1 an dans le passé → 2 ans dans le futur
@@ -30,12 +38,13 @@ function dateLimit(offsetDays: number): string {
   return d.toISOString().slice(0, 16) // format YYYY-MM-DDTHH:MM
 }
 
-export default function AppointmentForm({ entrepreneurId, clients, serviceTypes }: Props) {
+export default function AppointmentForm({ entrepreneurId, clients, serviceTypes, mechanics }: Props) {
   const router = useRouter()
 
   const [form, setForm] = useState({
     client_id: '',
     service_type_id: '',
+    assigned_user_id: '',
     scheduled_at: '',
     duration_minutes: 60,
     problem_description: '',
@@ -93,6 +102,7 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes 
         entrepreneur_id: entrepreneurId,
         client_id: form.client_id,
         service_type_id: form.service_type_id || null,
+        assigned_user_id: form.assigned_user_id || null,
         scheduled_at: scheduledAtISO,
         duration_minutes: Number(form.duration_minutes),
         problem_description: form.problem_description || null,
@@ -202,6 +212,29 @@ export default function AppointmentForm({ entrepreneurId, clients, serviceTypes 
           />
         </div>
       </div>
+
+      {/* Assignation mécanicien (optionnel) */}
+      {mechanics.length > 0 && (
+        <div>
+          <label className={labelClass}>
+            Mécanicien assigné <span className="text-gray-400 font-normal">(optionnel — peut être défini à l'arrivée)</span>
+          </label>
+          <select
+            name="assigned_user_id"
+            value={form.assigned_user_id}
+            onChange={handleChange}
+            className={inputClass}
+          >
+            <option value="">— À assigner à l'arrivée —</option>
+            {mechanics.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.first_name} {m.last_name}
+                {m.role === 'owner' ? ' (propriétaire)' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {/* Description du problème */}
       <div>

@@ -162,6 +162,7 @@ export interface Service {
   entrepreneur_id: string
   client_id: string
   assigned_user_id: string | null
+  bay_label: string | null
   status: ServiceStatus
   checked_in_at: string | null
   checked_in_by: string | null
@@ -281,6 +282,7 @@ export interface ServiceProgress {
   progress_percent: number
   assigned_user_id: string | null
   mechanic_name: string | null
+  bay_label: string | null
   scheduled_at: string
   problem_description: string | null
   client_name: string

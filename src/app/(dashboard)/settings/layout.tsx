@@ -1,24 +1,34 @@
 import Link from 'next/link'
 import { headers } from 'next/headers'
-
-const SETTINGS_NAV = [
-  { href: '/settings', label: 'Général', exact: true },
-  { href: '/settings/modules', label: 'Fonctionnalités' },
-  { href: '/settings/schedule', label: 'Horaires & Capacité' },
-  { href: '/settings/services', label: 'Types de services' },
-  { href: '/settings/faq', label: 'Base de connaissances' },
-  { href: '/settings/checklists', label: 'Checklists' },
-  { href: '/settings/team', label: 'Équipe' },
-  { href: '/settings/integrations', label: 'Intégrations' },
-]
+import { createClient } from '@/lib/supabase/server'
+import translations from '@/lib/i18n/translations'
+import type { Locale } from '@/lib/i18n/translations'
 
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
-  const headersList = await headers()
+  const [headersList, supabase] = await Promise.all([
+    headers(),
+    createClient(),
+  ])
   const pathname = headersList.get('x-pathname') ?? ''
+
+  const { data: ent } = await supabase.from('entrepreneurs').select('locale').single()
+  const locale = ((ent?.locale ?? 'fr') as Locale)
+  const t = translations[locale] ?? translations.fr
+
+  const SETTINGS_NAV = [
+    { href: '/settings', label: t.settings.nav.general, exact: true },
+    { href: '/settings/modules', label: t.settings.nav.modules },
+    { href: '/settings/schedule', label: t.settings.nav.schedule },
+    { href: '/settings/services', label: t.settings.nav.services },
+    { href: '/settings/faq', label: t.settings.nav.faq },
+    { href: '/settings/checklists', label: t.settings.nav.checklists },
+    { href: '/settings/team', label: t.settings.nav.team },
+    { href: '/settings/integrations', label: t.settings.nav.integrations },
+  ]
 
   return (
     <div className="p-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-8">Paramètres</h1>
+      <h1 className="text-2xl font-bold text-gray-900 mb-8">{t.settings.title}</h1>
       <div className="flex gap-8">
         {/* Nav latérale */}
         <nav className="w-52 shrink-0">

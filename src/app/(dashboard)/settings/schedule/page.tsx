@@ -98,7 +98,7 @@ export default function SchedulePage() {
     setLoading(false)
   }
 
-  function updateRule(dayValue: number, field: keyof CapacityRule, value: string | number | boolean) {
+  function updateRule(dayValue: number, field: keyof CapacityRule, value: string | number | boolean | null) {
     setRules((prev) => prev.map((r) => r.day_of_week === dayValue ? { ...r, [field]: value } : r))
   }
 
