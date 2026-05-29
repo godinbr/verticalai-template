@@ -31,46 +31,32 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Non authentifié.' }, { status: 401 })
   }
 
-  // Vérifier qu'un entrepreneur n'existe pas déjà pour cet utilisateur
-  const { data: existing } = await supabase.from('entrepreneurs').select('id').single()
-  if (existing) {
-    return NextResponse.json({ error: 'Compte déjà existant.' }, { status: 409 })
-  }
-
-  // Créer l'entrepreneur minimal (le trigger assign_referral_code génère le code automatiquement)
+  // Le trigger handle_new_user a déjà créé l'entrepreneur et l'entrepreneur_user
+  // au moment du signUp. On le met à jour avec les infos parrain.
   const { data: entrepreneur, error: entError } = await serviceClient
     .from('entrepreneurs')
-    .insert({
+    .update({
       business_name:        businessName.trim(),
-      subscription_plan:    'trial',
       onboarding_completed: true,
       referrer_only:        true,
       locale:               'fr',
     })
+    .eq('email', user.email!)
     .select('id, referral_code')
     .single()
 
   if (entError || !entrepreneur) {
-    return NextResponse.json({ error: entError?.message ?? 'Erreur création compte.' }, { status: 500 })
+    return NextResponse.json({ error: entError?.message ?? 'Entrepreneur introuvable.' }, { status: 500 })
   }
 
-  // Créer l'entrepreneur_user
-  const { error: userError } = await serviceClient
+  // Mettre à jour l'entrepreneur_user avec les bons noms
+  await serviceClient
     .from('entrepreneur_users')
-    .insert({
-      entrepreneur_id: entrepreneur.id,
-      auth_user_id:    user.id,
-      email:           user.email!,
-      first_name:      firstName.trim(),
-      last_name:       lastName.trim(),
-      role:            'owner',
+    .update({
+      first_name: firstName.trim(),
+      last_name:  lastName.trim(),
     })
-
-  if (userError) {
-    // Rollback entrepreneur
-    await serviceClient.from('entrepreneurs').delete().eq('id', entrepreneur.id)
-    return NextResponse.json({ error: userError.message }, { status: 500 })
-  }
+    .eq('auth_user_id', user.id)
 
   // Associer au référent si cookie présent
   const cookieStore = await cookies()
