@@ -1,10 +1,9 @@
 /**
  * POST /api/auth/register-referrer
  * Crée un compte parrain sans abonnement ServAI.
- * - Crée l'entrepreneur avec referrer_only = true, onboarding_completed = true
- * - Crée l'entrepreneur_user (role = owner)
- * - Génère le code de référence via le trigger SQL
- * - Associe le parrain à son propre référent si cookie présent
+ * Utilise UPSERT pour gérer les deux cas :
+ *   - trigger handle_new_user a réussi → UPDATE
+ *   - trigger a échoué silencieusement → INSERT
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
@@ -25,44 +24,74 @@ export async function POST(req: NextRequest) {
   const supabase = await createClient()
   const serviceClient = await createServiceClient()
 
-  // Vérifier que l'utilisateur est connecté
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
     return NextResponse.json({ error: 'Non authentifié.' }, { status: 401 })
   }
 
-  // Le trigger handle_new_user a déjà créé l'entrepreneur et l'entrepreneur_user
-  // au moment du signUp. On le met à jour avec les infos parrain.
-  const { data: entrepreneur, error: entError } = await serviceClient
+  // Chercher l'entrepreneur créé par le trigger (par email)
+  let { data: entrepreneur } = await serviceClient
     .from('entrepreneurs')
-    .update({
-      business_name:        businessName.trim(),
-      onboarding_completed: true,
-      referrer_only:        true,
-      locale:               'fr',
-    })
-    .eq('email', user.email!)
     .select('id, referral_code')
+    .eq('email', user.email!)
     .single()
 
-  if (entError || !entrepreneur) {
-    return NextResponse.json({ error: entError?.message ?? 'Entrepreneur introuvable.' }, { status: 500 })
-  }
+  if (entrepreneur) {
+    // Cas normal : le trigger a créé l'entrepreneur → on le met à jour
+    await serviceClient
+      .from('entrepreneurs')
+      .update({
+        business_name:        businessName.trim(),
+        onboarding_completed: true,
+        referrer_only:        true,
+        locale:               'fr',
+      })
+      .eq('id', entrepreneur.id)
 
-  // Mettre à jour l'entrepreneur_user avec les bons noms
-  await serviceClient
-    .from('entrepreneur_users')
-    .update({
-      first_name: firstName.trim(),
-      last_name:  lastName.trim(),
-    })
-    .eq('auth_user_id', user.id)
+    await serviceClient
+      .from('entrepreneur_users')
+      .update({ first_name: firstName.trim(), last_name: lastName.trim() })
+      .eq('auth_user_id', user.id)
+
+  } else {
+    // Cas de secours : le trigger a échoué → on crée manuellement
+    const { data: newEnt, error: insertErr } = await serviceClient
+      .from('entrepreneurs')
+      .insert({
+        business_name:        businessName.trim(),
+        email:                user.email!,
+        subscription_plan:    'trial',
+        onboarding_completed: true,
+        referrer_only:        true,
+        locale:               'fr',
+      })
+      .select('id, referral_code')
+      .single()
+
+    if (insertErr || !newEnt) {
+      return NextResponse.json({ error: insertErr?.message ?? 'Erreur création compte.' }, { status: 500 })
+    }
+
+    entrepreneur = newEnt
+
+    // Créer l'entrepreneur_user manuellement aussi
+    await serviceClient
+      .from('entrepreneur_users')
+      .insert({
+        entrepreneur_id: entrepreneur.id,
+        auth_user_id:    user.id,
+        email:           user.email!,
+        first_name:      firstName.trim(),
+        last_name:       lastName.trim(),
+        role:            'owner',
+      })
+  }
 
   // Associer au référent si cookie présent
   const cookieStore = await cookies()
   const refCode = cookieStore.get(REFERRAL_COOKIE_NAME)?.value
 
-  if (refCode) {
+  if (refCode && entrepreneur) {
     const { data: referrer } = await serviceClient
       .from('entrepreneurs')
       .select('id')
@@ -70,20 +99,18 @@ export async function POST(req: NextRequest) {
       .single()
 
     if (referrer && referrer.id !== entrepreneur.id) {
-      // Créer le referral (même pour un parrain — il peut être lui-même parrainé)
       await serviceClient.from('referrals').insert({
         referrer_id:   referrer.id,
         referred_id:   entrepreneur.id,
         referral_code: refCode,
         status:        'pending',
-      }).single()
+      })
 
       await serviceClient
         .from('entrepreneurs')
         .update({ referred_by: refCode })
         .eq('id', entrepreneur.id)
 
-      // Effacer le cookie
       const response = NextResponse.json({ ok: true })
       response.cookies.delete(REFERRAL_COOKIE_NAME)
       return response
