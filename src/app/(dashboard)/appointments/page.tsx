@@ -8,6 +8,13 @@ export const dynamic = 'force-dynamic'
 export default async function AppointmentsPage() {
   const supabase = await createClient()
 
+  const { data: entrepreneur } = await supabase
+    .from('entrepreneurs')
+    .select('timezone')
+    .single()
+
+  const tz = entrepreneur?.timezone ?? 'America/Toronto'
+
   const [{ data: appointments }, { data: mechanics }] = await Promise.all([
     supabase
       .from('appointments')
@@ -32,7 +39,7 @@ export default async function AppointmentsPage() {
   ])
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const grouped = groupByDate(appointments ?? []) as any
+  const grouped = groupByDate(appointments ?? [], tz) as any
 
   return (
     <AppointmentsClient
@@ -46,29 +53,35 @@ export default async function AppointmentsPage() {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ApptRow = Record<string, any>
 
-function groupByDate(appointments: ApptRow[]) {
+function groupByDate(appointments: ApptRow[], tz: string) {
   const groups: { dateLabel: string; dateISO: string; items: ApptRow[] }[] = []
   const map = new Map<string, ApptRow[]>()
 
+  // Grouper par date locale (selon le fuseau de l'entrepreneur)
   for (const appt of appointments) {
     const d = new Date(appt.scheduled_at as string)
-    const key = format(d, 'yyyy-MM-dd')
+    const key = new Intl.DateTimeFormat('sv-SE', { timeZone: tz }).format(d) // 'YYYY-MM-DD'
     if (!map.has(key)) map.set(key, [])
     map.get(key)!.push(appt)
   }
 
-  for (const [key, items] of map.entries()) {
-    const date = new Date(`${key}T12:00:00Z`)
-    let dateLabel: string
+  // Date locale d'aujourd'hui dans le fuseau de l'entrepreneur
+  const nowLocal = new Intl.DateTimeFormat('sv-SE', { timeZone: tz }).format(new Date())
+  const todayISO = nowLocal
+  const tomorrowDate = new Date(new Date().getTime() + 24 * 60 * 60 * 1000)
+  const tomorrowISO = new Intl.DateTimeFormat('sv-SE', { timeZone: tz }).format(tomorrowDate)
 
-    if (isToday(date)) {
+  for (const [key, items] of map.entries()) {
+    let dateLabel: string
+    if (key === todayISO) {
       dateLabel = "Aujourd'hui"
-    } else if (isTomorrow(date)) {
+    } else if (key === tomorrowISO) {
       dateLabel = 'Demain'
     } else {
-      dateLabel = format(date, 'EEEE d MMMM', { locale: fr })
+      // Formater la date dans le fuseau de l'entrepreneur
+      const d = new Date(`${key}T12:00:00`)
+      dateLabel = format(d, 'EEEE d MMMM', { locale: fr })
     }
-
     groups.push({ dateLabel, dateISO: key, items })
   }
 
