@@ -1,11 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { format, isToday, isTomorrow } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { CalendarDays, Phone, Plus, LogIn, X, User, Wrench } from 'lucide-react'
+import { CalendarDays, Phone, Plus, LogIn, X, User, Wrench, Search } from 'lucide-react'
 
 interface MechanicOption {
   id: string
@@ -22,7 +22,8 @@ interface ApptRow {
   problem_description: string | null
   created_via: string
   assigned_user_id: string | null
-  clients: { first_name: string; last_name: string; phone: string | null; preferred_channel: string } | null
+  client_id: string | null
+  clients: { id: string; first_name: string; last_name: string; phone: string | null; preferred_channel: string } | null
   service_types: { name_fr: string } | null
   services: { id: string; assigned_user_id: string | null; bay_label: string | null } | null
 }
@@ -44,7 +45,27 @@ const ACTIVE_STATUSES = new Set(['checked_in', 'in_progress', 'awaiting_approval
 
 export default function AppointmentsClient({ grouped, mechanics, totalCount }: Props) {
   const router = useRouter()
+  const [search, setSearch] = useState('')
   const [checkinAppt, setCheckinAppt] = useState<ApptRow | null>(null)
+
+  // Filtrage par recherche (nom client, téléphone, type de service)
+  const filteredGrouped = useMemo(() => {
+    if (!search.trim()) return grouped
+    const q = search.toLowerCase().trim()
+    return grouped
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((appt) => {
+          const clientName = `${appt.clients?.first_name ?? ''} ${appt.clients?.last_name ?? ''}`.toLowerCase()
+          const phone = appt.clients?.phone ?? ''
+          const service = appt.service_types?.name_fr?.toLowerCase() ?? ''
+          const desc = appt.problem_description?.toLowerCase() ?? ''
+          return clientName.includes(q) || phone.includes(q) || service.includes(q) || desc.includes(q)
+        }),
+      }))
+      .filter((group) => group.items.length > 0)
+  }, [grouped, search])
+
   const [assignedUserId, setAssignedUserId] = useState('')
   const [bayLabel, setBayLabel] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -97,7 +118,7 @@ export default function AppointmentsClient({ grouped, mechanics, totalCount }: P
   return (
     <>
       <div className="p-8">
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Rendez-vous</h1>
             <p className="text-gray-500 mt-1">{totalCount} à venir</p>
@@ -111,15 +132,35 @@ export default function AppointmentsClient({ grouped, mechanics, totalCount }: P
           </Link>
         </div>
 
-        {grouped.length === 0 ? (
+        {/* Barre de recherche */}
+        <div className="relative mb-6">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Rechercher par nom, téléphone ou type de service…"
+            className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          {search && (
+            <button
+              onClick={() => setSearch('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {filteredGrouped.length === 0 ? (
           <div className="bg-white rounded-xl border p-12 text-center text-gray-500">
             <CalendarDays className="w-10 h-10 mx-auto mb-3 text-gray-300" />
-            <p className="font-medium">Aucun rendez-vous à venir</p>
-            <p className="text-sm mt-1">Les rendez-vous pris via l'agent IA apparaîtront ici</p>
+            <p className="font-medium">{search ? 'Aucun résultat pour cette recherche' : 'Aucun rendez-vous à venir'}</p>
+            <p className="text-sm mt-1">{search ? '' : "Les rendez-vous pris via l'agent IA apparaîtront ici"}</p>
           </div>
         ) : (
           <div className="space-y-6">
-            {grouped.map(({ dateLabel, items }) => (
+            {filteredGrouped.map(({ dateLabel, items }) => (
               <div key={dateLabel}>
                 <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
                   {dateLabel}
@@ -146,7 +187,16 @@ export default function AppointmentsClient({ grouped, mechanics, totalCount }: P
                         {/* Info client + service */}
                         <div className="flex-1 min-w-0">
                           <div className="font-medium text-gray-900">
-                            {client?.first_name} {client?.last_name}
+                            {client?.id ? (
+                              <Link
+                                href={`/clients/${client.id}`}
+                                className="hover:text-blue-600 hover:underline transition-colors"
+                              >
+                                {client.first_name} {client.last_name}
+                              </Link>
+                            ) : (
+                              <span>{client?.first_name} {client?.last_name}</span>
+                            )}
                           </div>
                           <div className="text-sm text-gray-500 truncate mt-0.5">
                             {serviceType?.name_fr ?? appt.problem_description ?? 'Service'}

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Plus, Trash2, GripVertical, CheckSquare } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { ChecklistTemplate, ChecklistTemplateItem } from '@/types/database'
+import CsvImportChecklist from './csv-import-checklist'
 
 interface TemplateWithItems extends ChecklistTemplate {
   checklist_template_items: ChecklistTemplateItem[]
@@ -124,6 +125,10 @@ export default function ChecklistsClient({ initialTemplates, entrepreneurId }: P
           Erreur : {error}
         </div>
       )}
+
+      <div className="mb-5">
+        <CsvImportChecklist onImported={() => window.location.reload()} />
+      </div>
 
       <div className="flex gap-5">
         {/* Colonne gauche — liste des templates */}

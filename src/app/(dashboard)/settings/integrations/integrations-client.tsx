@@ -207,22 +207,6 @@ export default function IntegrationsClient({
         </div>
       )}
 
-      {/* Guide de configuration */}
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-5">
-        <h3 className="font-medium text-amber-900 mb-2">Configuration requise dans .env.local</h3>
-        <p className="text-sm text-amber-700 mb-3">
-          Ces variables d'environnement doivent être configurées avant d'activer les intégrations :
-        </p>
-        <div className="bg-amber-100 rounded-lg px-4 py-3 font-mono text-xs text-amber-900 space-y-1">
-          <div>VAPI_API_KEY=...</div>
-          <div>TWILIO_ACCOUNT_SID=...</div>
-          <div>TWILIO_AUTH_TOKEN=...</div>
-          <div>TWILIO_PHONE_NUMBER=...</div>
-          <div>RESEND_API_KEY=...</div>
-          <div>GOOGLE_CLIENT_ID=...</div>
-          <div>GOOGLE_CLIENT_SECRET=...</div>
-        </div>
-      </div>
     </div>
   )
 }

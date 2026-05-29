@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Plus, Trash2, ChevronDown, ChevronUp, GripVertical } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { FaqEntry } from '@/types/database'
+import CsvImportFaq from './csv-import-faq'
 
 interface Props {
   initialEntries: FaqEntry[]
@@ -122,15 +123,18 @@ export default function FaqClient({ initialEntries }: Props) {
 
   return (
     <div className="max-w-3xl">
-      {/* Bouton nouveau */}
+      {/* Actions du haut */}
       {!isNew && (
-        <button
-          onClick={startNew}
-          className="flex items-center gap-2 text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg mb-5 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Ajouter une entrée FAQ
-        </button>
+        <div className="flex items-center gap-3 mb-5">
+          <button
+            onClick={startNew}
+            className="flex items-center gap-2 text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Ajouter une entrée FAQ
+          </button>
+          <CsvImportFaq onImported={() => window.location.reload()} />
+        </div>
       )}
 
       {/* Formulaire nouvelle entrée */}

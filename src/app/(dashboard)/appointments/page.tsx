@@ -20,8 +20,8 @@ export default async function AppointmentsPage() {
       .from('appointments')
       .select(`
         id, scheduled_at, duration_minutes, status, problem_description,
-        created_via, assigned_user_id,
-        clients(first_name, last_name, phone, preferred_channel),
+        created_via, assigned_user_id, client_id,
+        clients(id, first_name, last_name, phone, preferred_channel),
         service_types(name_fr),
         services(id, assigned_user_id, bay_label)
       `)
