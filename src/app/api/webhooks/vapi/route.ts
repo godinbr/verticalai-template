@@ -572,12 +572,25 @@ async function bookAppointment(
 
   const { data: existingClient } = await supabase
     .from('clients')
-    .select('id')
+    .select('id, first_name, last_name')
     .eq('entrepreneur_id', entrepreneurId)
     .eq('phone', client_phone)
+    .order('created_at', { ascending: false })
+    .limit(1)
     .single()
 
-  if (existingClient) {
+  // Vérifier si le nom correspond au client existant
+  const existingFullName = existingClient
+    ? `${existingClient.first_name} ${existingClient.last_name}`.toLowerCase().trim()
+    : null
+  const callerFullName = `${firstName} ${lastName}`.toLowerCase().trim()
+  const nameMatches = existingFullName && (
+    existingFullName === callerFullName ||
+    existingFullName.includes(firstName.toLowerCase()) ||
+    callerFullName.includes(existingClient?.first_name?.toLowerCase() ?? '')
+  )
+
+  if (existingClient && nameMatches) {
     clientId = existingClient.id
     // Mettre à jour le canal préféré si détecté avec certitude
     if (lineType !== 'unknown') {
@@ -585,6 +598,23 @@ async function bookAppointment(
         .update({ preferred_channel: preferredChannel })
         .eq('id', clientId)
     }
+  } else if (existingClient && !nameMatches) {
+    // Même numéro, nom différent → nouvelle personne (ex: couple partageant un numéro)
+    const { data: newClient, error } = await supabase
+      .from('clients')
+      .insert({
+        entrepreneur_id: entrepreneurId,
+        first_name: firstName,
+        last_name: lastName,
+        phone: client_phone,
+        preferred_channel: preferredChannel,
+        preferred_language: 'fr',
+        notes: `Partage le numéro ${client_phone} avec un autre client.`,
+      })
+      .select('id')
+      .single()
+    if (error || !newClient) return { success: false, message: 'Erreur lors de la création du client.' }
+    clientId = newClient.id
   } else {
     const { data: newClient, error } = await supabase
       .from('clients')
