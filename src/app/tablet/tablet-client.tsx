@@ -326,6 +326,13 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
                     <div className="text-3xl font-bold text-blue-400 mb-1">
                       {activeService.progress_percent}%
                     </div>
+                    <button
+                      onClick={() => applyChecklist(activeService.id)}
+                      disabled={applyingChecklist}
+                      className="text-xs text-gray-500 hover:text-gray-300 underline mb-2 block ml-auto disabled:opacity-50"
+                    >
+                      {applyingChecklist ? 'Application...' : '↺ Checklists'}
+                    </button>
                     {activeService.status === 'checked_in' && (
                       <button
                         onClick={() => markWorkStarted(activeService.id)}

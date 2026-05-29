@@ -75,24 +75,27 @@ export async function POST(
     .eq('appointment_id', appointmentId)
     .order('sort_order')
 
-  // Si aucune entrée dans la junction table, fallback sur service_type_id
-  const serviceTypeRefs = linkedServiceTypes?.length
-    ? linkedServiceTypes.map((row) => ({
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        name_fr: (row.service_types as any)?.name_fr as string,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        checklist_template_id: (row.service_types as any)?.checklist_template_id as string | null,
-      }))
-    : appt.service_type_id
-    ? await (async () => {
-        const { data: st } = await supabase
-          .from('service_types')
-          .select('name_fr, checklist_template_id')
-          .eq('id', appt.service_type_id)
-          .single()
-        return st ? [{ name_fr: st.name_fr, checklist_template_id: st.checklist_template_id }] : []
-      })()
-    : []
+  // Combiner junction table + service_type_id legacy sans doublons
+  const seenIds = new Set<string>()
+  const serviceTypeRefs: { name_fr: string; checklist_template_id: string | null }[] = []
+
+  for (const row of linkedServiceTypes ?? []) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const st = row.service_types as any
+    if (st && !seenIds.has(row.service_type_id)) {
+      seenIds.add(row.service_type_id)
+      serviceTypeRefs.push({ name_fr: st.name_fr ?? '', checklist_template_id: st.checklist_template_id ?? null })
+    }
+  }
+
+  if (appt.service_type_id && !seenIds.has(appt.service_type_id)) {
+    const { data: st } = await supabase
+      .from('service_types')
+      .select('name_fr, checklist_template_id')
+      .eq('id', appt.service_type_id)
+      .single()
+    if (st) serviceTypeRefs.push({ name_fr: st.name_fr, checklist_template_id: st.checklist_template_id })
+  }
 
   // Pour chaque service type avec un template, copier les items (avec section_label)
   let globalSortOrder = 0
