@@ -25,6 +25,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     { href: '/settings/team', label: t.settings.nav.team },
     { href: '/settings/integrations', label: t.settings.nav.integrations },
     { href: '/settings/subscription', label: t.settings.nav.subscription },
+    { href: '/settings/account', label: locale === 'fr' ? 'Mon compte' : 'My account' },
   ]
 
   return (

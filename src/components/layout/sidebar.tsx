@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Users, CalendarDays, Wrench,
-  BarChart2, Settings, Phone, LogOut, Tablet, CreditCard, Gift
+  BarChart2, Settings, Phone, LogOut, Tablet, CreditCard, Gift, UserCircle
 } from 'lucide-react'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
@@ -13,7 +13,7 @@ import { isModuleActive, MODULE_SLUGS } from '@/utils/modules'
 import { useLocale } from '@/lib/i18n/locale-context'
 import type { Entrepreneur, EntrepreneurUser, EntrepreneurModule, UserRole } from '@/types/database'
 
-type NavKey = 'dashboard' | 'appointments' | 'clients' | 'services' | 'tablet' | 'analytics' | 'billing' | 'referral' | 'settings'
+type NavKey = 'dashboard' | 'appointments' | 'clients' | 'services' | 'tablet' | 'analytics' | 'billing' | 'referral' | 'settings' | 'account'
 
 interface NavItem {
   href: string
@@ -102,9 +102,14 @@ export default function Sidebar({ entrepreneur, currentUser, activeModules }: Pr
     router.refresh()
   }
 
+  const REFERRER_ONLY_ITEMS = [
+    { href: '/referral',         labelKey: 'referral' as NavKey, icon: Gift },
+    { href: '/referral/profile', labelKey: 'account'  as NavKey, icon: UserCircle },
+  ]
+
   const visibleItems = entrepreneur.referrer_only
-    // Compte parrain : seulement la page Parrainage
-    ? NAV_ITEMS.filter((item) => item.labelKey === 'referral')
+    // Compte parrain : Parrainage + Mon compte seulement
+    ? REFERRER_ONLY_ITEMS
     : NAV_ITEMS.filter((item) => {
         if (item.roles && !item.roles.includes(currentUser.role)) return false
         if (item.moduleRequired && !isModuleActive(activeModules, item.moduleRequired)) return false
@@ -158,7 +163,9 @@ export default function Sidebar({ entrepreneur, currentUser, activeModules }: Pr
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              {t.nav[item.labelKey]}
+              {item.labelKey === 'account'
+                ? (t as typeof t & { nav: { account?: string } }).nav.account ?? 'Mon compte'
+                : t.nav[item.labelKey as Exclude<NavKey, 'account'>]}
             </Link>
           )
         })}
