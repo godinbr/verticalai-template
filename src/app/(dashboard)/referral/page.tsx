@@ -9,12 +9,39 @@ export default async function ReferralPage() {
   const supabase = await createClient()
   const serviceClient = await createServiceClient()
 
+  const { data: { user } } = await supabase.auth.getUser()
+
   const { data: entrepreneur } = await supabase
     .from('entrepreneurs')
-    .select('id, referral_code, stripe_connect_account_id, stripe_connect_onboarded')
+    .select('id, referral_code, referrer_only, onboarding_completed, stripe_connect_account_id, stripe_connect_onboarded')
     .single()
 
   if (!entrepreneur) return null
+
+  // Si l'utilisateur arrive après confirmation d'email (compte parrain),
+  // compléter la configuration si ce n'est pas encore fait.
+  if (user && (!entrepreneur.referrer_only || !entrepreneur.onboarding_completed)) {
+    const meta = user.user_metadata as Record<string, unknown>
+    if (meta?.referrer_only === true) {
+      await serviceClient
+        .from('entrepreneurs')
+        .update({
+          business_name:        String(meta.business_name ?? 'Mon entreprise'),
+          onboarding_completed: true,
+          referrer_only:        true,
+          locale:               'fr',
+        })
+        .eq('id', entrepreneur.id)
+
+      await serviceClient
+        .from('entrepreneur_users')
+        .update({
+          first_name: String(meta.first_name ?? ''),
+          last_name:  String(meta.last_name ?? ''),
+        })
+        .eq('auth_user_id', user.id)
+    }
+  }
 
   const eid = entrepreneur.id
 

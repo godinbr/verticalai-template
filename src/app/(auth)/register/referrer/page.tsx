@@ -21,6 +21,7 @@ function ReferrerRegisterForm() {
   })
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [emailSent, setEmailSent] = useState(false)
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
@@ -47,13 +48,17 @@ function ReferrerRegisterForm() {
     const supabase = createClient()
 
     // 1. Créer l'utilisateur Supabase Auth
+    // businessName inclus dans les metadata pour que handle_new_user le récupère
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: form.email,
       password: form.password,
       options: {
+        emailRedirectTo: `${window.location.origin}/referral`,
         data: {
-          first_name: form.firstName,
-          last_name: form.lastName,
+          first_name:    form.firstName,
+          last_name:     form.lastName,
+          business_name: form.businessName,
+          referrer_only: true,
         },
       },
     })
@@ -70,7 +75,14 @@ function ReferrerRegisterForm() {
       return
     }
 
-    // 2. Créer l'entrepreneur parrain (skip onboarding)
+    if (!data.session) {
+      // Confirmation d'email requise → afficher message
+      setEmailSent(true)
+      setLoading(false)
+      return
+    }
+
+    // Confirmation désactivée (dev) → continuer le flux normal
     const res = await fetch('/api/auth/register-referrer', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -88,11 +100,25 @@ function ReferrerRegisterForm() {
       return
     }
 
-    // 3. Associer au référent si cookie présent
     await fetch('/api/referral/register', { method: 'POST' }).catch(() => null)
-
     router.push('/referral')
     router.refresh()
+  }
+
+  if (emailSent) {
+    return (
+      <div className="bg-white rounded-xl shadow-sm border p-8 text-center space-y-4">
+        <div className="text-4xl">📬</div>
+        <h2 className="text-lg font-semibold text-gray-900">Vérifiez votre courriel</h2>
+        <p className="text-sm text-gray-600">
+          Un lien de confirmation a été envoyé à <strong>{form.email}</strong>.
+          Cliquez le lien pour activer votre compte parrain.
+        </p>
+        <p className="text-xs text-gray-400">
+          Le courriel peut prendre quelques minutes. Vérifiez vos courriels indésirables.
+        </p>
+      </div>
+    )
   }
 
   return (

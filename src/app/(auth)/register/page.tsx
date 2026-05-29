@@ -20,6 +20,7 @@ function RegisterForm() {
   })
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [emailSent, setEmailSent] = useState(false)
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
@@ -45,6 +46,7 @@ function RegisterForm() {
       email: form.email,
       password: form.password,
       options: {
+        emailRedirectTo: `${window.location.origin}/onboarding`,
         data: {
           first_name: form.firstName,
           last_name: form.lastName,
@@ -59,12 +61,35 @@ function RegisterForm() {
       return
     }
 
-    if (data.user) {
-      // Associer le filleul au référent (le cookie est lu côté serveur)
+    if (data.user && !data.session) {
+      // Confirmation d'email requise → afficher message
+      setEmailSent(true)
+      setLoading(false)
+      return
+    }
+
+    if (data.user && data.session) {
+      // Confirmation désactivée (dev) → redirection directe
       await fetch('/api/referral/register', { method: 'POST' }).catch(() => null)
       router.push('/onboarding')
       router.refresh()
     }
+  }
+
+  if (emailSent) {
+    return (
+      <div className="bg-white rounded-xl shadow-sm border p-8 text-center space-y-4">
+        <div className="text-4xl">📬</div>
+        <h2 className="text-lg font-semibold text-gray-900">Vérifiez votre courriel</h2>
+        <p className="text-sm text-gray-600">
+          Un lien de confirmation a été envoyé à <strong>{form.email}</strong>.
+          Cliquez le lien pour activer votre compte et accéder à l&apos;inscription.
+        </p>
+        <p className="text-xs text-gray-400">
+          Le courriel peut prendre quelques minutes. Vérifiez vos courriels indésirables.
+        </p>
+      </div>
+    )
   }
 
   return (
