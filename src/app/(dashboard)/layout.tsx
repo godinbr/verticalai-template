@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { headers } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import Sidebar from '@/components/layout/sidebar'
 import { LocaleProvider } from '@/lib/i18n/locale-context'
@@ -22,6 +23,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   if (!entrepreneur) redirect('/onboarding')
   if (!entrepreneur.onboarding_completed) redirect('/onboarding')
+
+  // Compte parrain sans abonnement : accès limité à /referral uniquement
+  if (entrepreneur.referrer_only) {
+    const headersList = await headers()
+    const pathname = headersList.get('x-pathname') ?? ''
+    if (!pathname.startsWith('/referral')) {
+      redirect('/referral')
+    }
+  }
 
   const locale = ((entrepreneur.locale ?? 'fr') as Locale)
 

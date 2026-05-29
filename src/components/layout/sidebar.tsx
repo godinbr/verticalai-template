@@ -85,7 +85,7 @@ const NAV_ITEMS: NavItem[] = [
 ]
 
 interface Props {
-  entrepreneur: Entrepreneur
+  entrepreneur: Entrepreneur & { referrer_only?: boolean }
   currentUser: EntrepreneurUser
   activeModules: EntrepreneurModule[]
 }
@@ -102,11 +102,14 @@ export default function Sidebar({ entrepreneur, currentUser, activeModules }: Pr
     router.refresh()
   }
 
-  const visibleItems = NAV_ITEMS.filter((item) => {
-    if (item.roles && !item.roles.includes(currentUser.role)) return false
-    if (item.moduleRequired && !isModuleActive(activeModules, item.moduleRequired)) return false
-    return true
-  })
+  const visibleItems = entrepreneur.referrer_only
+    // Compte parrain : seulement la page Parrainage
+    ? NAV_ITEMS.filter((item) => item.labelKey === 'referral')
+    : NAV_ITEMS.filter((item) => {
+        if (item.roles && !item.roles.includes(currentUser.role)) return false
+        if (item.moduleRequired && !isModuleActive(activeModules, item.moduleRequired)) return false
+        return true
+      })
 
   return (
     <aside className="w-64 bg-white border-r flex flex-col shrink-0">

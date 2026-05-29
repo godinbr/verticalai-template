@@ -195,6 +195,16 @@ function RegisterForm() {
           Se connecter
         </Link>
       </p>
+
+      <div className="mt-4 pt-4 border-t text-center">
+        <p className="text-xs text-gray-400 mb-1">Pas un garage ?</p>
+        <Link
+          href="/register/referrer"
+          className="text-sm text-blue-600 hover:underline font-medium"
+        >
+          Créer un compte parrain gratuit →
+        </Link>
+      </div>
     </div>
   )
 }

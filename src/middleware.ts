@@ -11,6 +11,9 @@ export async function middleware(request: NextRequest) {
 
   const response = await updateSession(request)
 
+  // Transmettre le pathname au layout via un header (pour la restriction referrer_only)
+  response.headers.set('x-pathname', request.nextUrl.pathname)
+
   if (refCode && !existingRef) {
     // Valider : alphanumérique, 4–12 caractères
     const clean = refCode.replace(/[^A-Z0-9a-z]/g, '').toUpperCase().slice(0, 12)
