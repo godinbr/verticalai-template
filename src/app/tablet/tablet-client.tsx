@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useTransition } from 'react'
-import { CheckCircle2, Circle, ChevronDown, ChevronUp, Clock, User, AlertCircle, CalendarDays } from 'lucide-react'
+import { CheckCircle2, Circle, ChevronDown, ChevronUp, Clock, User, AlertCircle, CalendarDays, Car, Gauge, Save } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { format, isToday, isTomorrow } from 'date-fns'
 import { fr } from 'date-fns/locale'
@@ -16,6 +16,16 @@ interface ChecklistItem {
   sort_order: number
 }
 
+interface Vehicle {
+  id: string
+  make: string
+  model: string | null
+  version: string | null
+  year: number | null
+  license_plate: string | null
+  vin: string | null
+}
+
 interface Service {
   id: string
   status: string
@@ -26,6 +36,7 @@ interface Service {
     problem_description: string | null
     duration_minutes: number
     clients: { first_name: string; last_name: string; phone: string | null } | null
+    vehicles: Vehicle | null
   } | null
   service_checklist_items: ChecklistItem[]
 }
@@ -65,6 +76,12 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
   const [mounted, setMounted] = useState(false)
   const [applyingChecklist, setApplyingChecklist] = useState(false)
   const [applyChecklistError, setApplyChecklistError] = useState<string | null>(null)
+
+  // Odometer + VIN state (per service)
+  const [odometerValue, setOdometerValue] = useState('')
+  const [vinValue, setVinValue] = useState('')
+  const [savingVehicleData, setSavingVehicleData] = useState(false)
+  const [vehicleDataSaved, setVehicleDataSaved] = useState<string | null>(null) // serviceId of last save
 
   React.useEffect(() => { setMounted(true) }, [])
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
@@ -185,6 +202,44 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
     }
   }
 
+  async function saveVehicleData(serviceId: string, vehicleId: string) {
+    if (!odometerValue && !vinValue) return
+    setSavingVehicleData(true)
+    try {
+      const res = await fetch(`/api/services/${serviceId}/vehicle-data`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          vehicle_id: vehicleId,
+          odometer_km: odometerValue ? parseInt(odometerValue, 10) : null,
+          vin: vinValue || null,
+        }),
+      })
+      if (res.ok) {
+        setVehicleDataSaved(serviceId)
+        // Update local VIN if set
+        if (vinValue) {
+          setServices((prev) =>
+            prev.map((s) => {
+              if (s.id !== serviceId || !s.appointments?.vehicles) return s
+              return {
+                ...s,
+                appointments: {
+                  ...s.appointments,
+                  vehicles: { ...s.appointments.vehicles, vin: vinValue },
+                },
+              }
+            })
+          )
+        }
+        setOdometerValue('')
+        setVinValue('')
+      }
+    } finally {
+      setSavingVehicleData(false)
+    }
+  }
+
   async function markWorkStarted(serviceId: string) {
     const supabase = createClient()
     await supabase
@@ -252,7 +307,7 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
                   return (
                     <button
                       key={service.id}
-                      onClick={() => setActiveServiceId(service.id)}
+                      onClick={() => { setActiveServiceId(service.id); setOdometerValue(''); setVinValue(''); setVehicleDataSaved(null) }}
                       className={`w-full text-left px-4 py-4 border-b border-gray-700 transition-colors ${
                         isActive ? 'bg-blue-900/50 border-l-2 border-l-blue-400' : 'hover:bg-gray-700'
                       }`}
@@ -358,6 +413,87 @@ export default function TabletClient({ services: initialServices, upcomingAppoin
                     )}
                   </div>
                 </div>
+
+                {/* Véhicule + kilométrage */}
+                {activeService.appointments?.vehicles && (
+                  <div className="mt-4 bg-gray-750 border border-gray-700 rounded-xl px-5 py-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Car className="w-4 h-4 text-gray-400" />
+                      <span className="text-sm font-semibold text-gray-200">
+                        {activeService.appointments.vehicles.year && `${activeService.appointments.vehicles.year} `}
+                        {activeService.appointments.vehicles.make} {activeService.appointments.vehicles.model}
+                        {activeService.appointments.vehicles.version && ` · ${activeService.appointments.vehicles.version}`}
+                      </span>
+                      {activeService.appointments.vehicles.license_plate && (
+                        <span className="ml-2 text-xs bg-gray-700 text-gray-300 px-2 py-0.5 rounded font-mono">
+                          {activeService.appointments.vehicles.license_plate}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      {/* Kilométrage */}
+                      <div>
+                        <label className="block text-xs text-gray-400 mb-1 flex items-center gap-1">
+                          <Gauge className="w-3 h-3" /> Kilométrage actuel
+                        </label>
+                        <input
+                          type="number"
+                          value={odometerValue}
+                          onChange={(e) => setOdometerValue(e.target.value)}
+                          placeholder="ex: 87 500"
+                          className="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      {/* VIN — seulement si non encore enregistré */}
+                      {!activeService.appointments.vehicles.vin ? (
+                        <div>
+                          <label className="block text-xs text-gray-400 mb-1">VIN (châssis)</label>
+                          <input
+                            type="text"
+                            value={vinValue}
+                            onChange={(e) => setVinValue(e.target.value.toUpperCase())}
+                            placeholder="17 caractères"
+                            maxLength={17}
+                            className="w-full bg-gray-800 border border-gray-600 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono uppercase"
+                          />
+                        </div>
+                      ) : (
+                        <div>
+                          <label className="block text-xs text-gray-400 mb-1">VIN (châssis)</label>
+                          <div className="text-xs font-mono text-gray-300 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 tracking-wider">
+                            {activeService.appointments.vehicles.vin}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Bouton sauvegarder */}
+                    {(odometerValue || vinValue) && (
+                      <div className="mt-3 flex items-center gap-3">
+                        <button
+                          onClick={() => saveVehicleData(activeService.id, activeService.appointments!.vehicles!.id)}
+                          disabled={savingVehicleData}
+                          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          {savingVehicleData ? 'Sauvegarde…' : 'Sauvegarder'}
+                        </button>
+                        {vehicleDataSaved === activeService.id && (
+                          <span className="text-xs text-green-400 flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Sauvegardé
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {vehicleDataSaved === activeService.id && !odometerValue && !vinValue && (
+                      <p className="mt-2 text-xs text-green-400 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Kilométrage enregistré
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <div className="mt-4 bg-gray-700 rounded-full h-2">
                   <div

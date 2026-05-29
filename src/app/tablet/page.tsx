@@ -28,7 +28,8 @@ export default async function TabletPage() {
       id, status, progress_percent, assigned_user_id, bay_label,
       appointments(
         scheduled_at, problem_description, duration_minutes,
-        clients(first_name, last_name, phone)
+        clients(first_name, last_name, phone),
+        vehicles(id, make, model, version, year, license_plate, vin)
       ),
       service_checklist_items(*)
     `)

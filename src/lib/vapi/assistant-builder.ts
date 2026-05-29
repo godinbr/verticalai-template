@@ -151,8 +151,8 @@ Posez ces questions UNE À LA FOIS. Ces informations sont facultatives — si le
    Exemples attendus : Jeep Cherokee, Ford Escape, Toyota RAV4, Chevrolet Equinox, Honda CR-V, Hyundai Tucson, Kia Sportage, Nissan Qashqai, Subaru Outback, Dodge Ram.
    Si ambigu, confirmez : "C'est bien un [Marque] [Modèle] ?"
 2. "Quelle est l'année de votre véhicule ?" (ex: 2018, 2021)
-3. "Quel est votre numéro de plaque d'immatriculation ?" (ex: ABC 123)
-4. "Avez-vous le numéro de châssis VIN sous la main ?" — Ne posez cette question QUE si le client a mentionné une commande de pièces ou une réparation spécifique. Si le client ne l'a pas : "Pas de problème, on pourra le trouver à l'atelier."
+
+Note : La plaque d'immatriculation et le numéro de châssis (VIN) seront recueillis directement à l'atelier — NE posez PAS ces questions lors de l'appel.
 
 ÉTAPE 4 — Disponibilités
 - Avant d'appeler getAvailableSlots, demandez : "Avez-vous une préférence de jour ou de moment dans la journée ?"
@@ -178,7 +178,7 @@ Une fois que le client a accepté un créneau, appelez immédiatement bookAppoin
 - scheduled_at : le champ "scheduled_at" EXACT du créneau accepté (ex : "2026-06-03T18:00:00.000Z") — JAMAIS reconstruit manuellement
 - problem_description : le besoin décrit à l'étape 3
 - vehicle_id : l'ID du véhicule si le client a choisi un véhicule existant (CAS A de l'étape 3b)
-- vehicle_make / vehicle_model / vehicle_version / vehicle_year / vehicle_license_plate / vehicle_vin : uniquement si c'est un nouveau véhicule (CAS B)
+- vehicle_make / vehicle_model / vehicle_version / vehicle_year : uniquement si c'est un nouveau véhicule (CAS B) — NE pas inclure la plaque ni le VIN (collectés à l'atelier)
 
 N'attendez pas — appelez bookAppointment dès l'acceptation du créneau.
 Récapitulez à voix haute : nom, date et heure en format lisible.
@@ -363,14 +363,6 @@ export function buildAssistantPayload(options: BuildAssistantOptions): VapiAssis
                 vehicle_year: {
                   type: 'number',
                   description: 'Année de mise en circulation du véhicule (ex: 2019)',
-                },
-                vehicle_license_plate: {
-                  type: 'string',
-                  description: 'Numéro de plaque d\'immatriculation (ex: ABC 123)',
-                },
-                vehicle_vin: {
-                  type: 'string',
-                  description: 'Numéro de châssis VIN (17 caractères, optionnel)',
                 },
               },
             },
