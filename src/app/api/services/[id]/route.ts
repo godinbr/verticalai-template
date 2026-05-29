@@ -17,6 +17,10 @@ export async function DELETE(
     return NextResponse.json({ error: 'Non autorisé' }, { status: 403 })
   }
 
+  // Supprimer les dépendances FK avant le service
+  await supabase.from('scheduled_notifications').delete().eq('service_id', id)
+  await supabase.from('service_checklist_items').delete().eq('service_id', id)
+
   const { error } = await supabase
     .from('services')
     .delete()
