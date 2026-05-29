@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Users, CalendarDays, Wrench,
-  BarChart2, Settings, Phone, LogOut, Tablet, CreditCard
+  BarChart2, Settings, Phone, LogOut, Tablet, CreditCard, Gift
 } from 'lucide-react'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
@@ -13,7 +13,7 @@ import { isModuleActive, MODULE_SLUGS } from '@/utils/modules'
 import { useLocale } from '@/lib/i18n/locale-context'
 import type { Entrepreneur, EntrepreneurUser, EntrepreneurModule, UserRole } from '@/types/database'
 
-type NavKey = 'dashboard' | 'appointments' | 'clients' | 'services' | 'tablet' | 'analytics' | 'billing' | 'settings'
+type NavKey = 'dashboard' | 'appointments' | 'clients' | 'services' | 'tablet' | 'analytics' | 'billing' | 'referral' | 'settings'
 
 interface NavItem {
   href: string
@@ -67,6 +67,12 @@ const NAV_ITEMS: NavItem[] = [
     href: '/billing',
     labelKey: 'billing',
     icon: CreditCard,
+    roles: ['owner'],
+  },
+  {
+    href: '/referral',
+    labelKey: 'referral',
+    icon: Gift,
     roles: ['owner'],
   },
   {

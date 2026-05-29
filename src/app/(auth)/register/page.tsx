@@ -1,12 +1,15 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 
 export default function RegisterPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  // Pré-remplir le code ref depuis l'URL (?ref=CODE) pour l'afficher à l'utilisateur
+  const refFromUrl = searchParams.get('ref')?.toUpperCase() ?? ''
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
@@ -57,6 +60,8 @@ export default function RegisterPage() {
     }
 
     if (data.user) {
+      // Associer le filleul au référent (le cookie est lu côté serveur)
+      await fetch('/api/referral/register', { method: 'POST' }).catch(() => null)
       router.push('/onboarding')
       router.refresh()
     }
@@ -184,6 +189,12 @@ export default function RegisterPage() {
               {loading ? 'Création du compte...' : 'Créer mon compte'}
             </button>
           </form>
+
+          {refFromUrl && (
+            <div className="mt-4 bg-green-50 border border-green-200 rounded-lg px-4 py-3 text-sm text-green-800 text-center">
+              🎉 Vous avez été invité par un partenaire ServAI — code <strong>{refFromUrl}</strong>
+            </div>
+          )}
 
           <p className="text-center text-sm text-gray-500 mt-6">
             Déjà un compte ?{' '}
