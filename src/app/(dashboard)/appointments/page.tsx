@@ -47,7 +47,7 @@ export default async function AppointmentsPage() {
 type ApptRow = Record<string, any>
 
 function groupByDate(appointments: ApptRow[]) {
-  const groups: { dateLabel: string; date: Date; items: ApptRow[] }[] = []
+  const groups: { dateLabel: string; dateISO: string; items: ApptRow[] }[] = []
   const map = new Map<string, ApptRow[]>()
 
   for (const appt of appointments) {
@@ -58,7 +58,7 @@ function groupByDate(appointments: ApptRow[]) {
   }
 
   for (const [key, items] of map.entries()) {
-    const date = new Date(key)
+    const date = new Date(`${key}T12:00:00Z`)
     let dateLabel: string
 
     if (isToday(date)) {
@@ -69,8 +69,8 @@ function groupByDate(appointments: ApptRow[]) {
       dateLabel = format(date, 'EEEE d MMMM', { locale: fr })
     }
 
-    groups.push({ dateLabel, date, items })
+    groups.push({ dateLabel, dateISO: key, items })
   }
 
-  return groups.sort((a, b) => a.date.getTime() - b.date.getTime())
+  return groups.sort((a, b) => a.dateISO.localeCompare(b.dateISO))
 }

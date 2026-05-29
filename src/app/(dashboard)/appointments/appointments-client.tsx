@@ -29,7 +29,7 @@ interface ApptRow {
 
 interface GroupedDay {
   dateLabel: string
-  date: Date
+  dateISO: string
   items: ApptRow[]
 }
 
