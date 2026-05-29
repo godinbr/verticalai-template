@@ -2,26 +2,29 @@
  * lib/referral.ts
  * Helpers pour le système de référencement ServAI.
  * Taux de commission = 20 % de l'abonnement mensuel du filleul.
+ *
+ * IMPORTANT : Ce fichier ne doit PAS importer depuis @/lib/stripe/client
+ * car il est utilisé dans le middleware (Edge runtime).
  */
-
-import { PLANS } from '@/lib/stripe/client'
 
 export const COMMISSION_RATE = 0.20 // 20 %
 export const REFERRAL_COOKIE_NAME = 'servai_ref'
 export const REFERRAL_COOKIE_DAYS = 30
+
+// Prix mensuels par plan (en dollars) — dupliqués ici pour éviter l'import Stripe en Edge
+const PLAN_MONTHLY_PRICES: Record<string, number> = {
+  founder:    49,      // 49 $/mois — prix fondateur garanti à vie
+  pro:        79,      // 79 $/mois
+  pro_annual: 65.83,   // 790 $/an = 65,83 $/mois
+  trial:      0,
+}
 
 /**
  * Calcule le montant de commission mensuel en cents
  * selon le plan d'abonnement du filleul.
  */
 export function calcCommissionCents(plan: string): number {
-  const monthly: Record<string, number> = {
-    founder:    PLANS.founder.monthlyDisplay,     // 49 $
-    pro:        PLANS.pro.monthlyDisplay,          // 79 $
-    pro_annual: PLANS.pro_annual.monthlyDisplay,   // 65.83 $
-    trial:      0,
-  }
-  const price = monthly[plan] ?? 0
+  const price = PLAN_MONTHLY_PRICES[plan] ?? 0
   return Math.round(price * COMMISSION_RATE * 100) // en cents
 }
 

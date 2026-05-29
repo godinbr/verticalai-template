@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { createServiceClient } from '@/lib/supabase/service'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 
 export async function POST(
   req: NextRequest,
@@ -14,7 +13,7 @@ export async function POST(
   }
 
   const supabase = await createClient()
-  const serviceClient = createServiceClient()
+  const serviceClient = await createServiceClient()
 
   // Vérifier que l'utilisateur est bien mécanicien/owner de cette entreprise
   const { data: currentUser } = await supabase
